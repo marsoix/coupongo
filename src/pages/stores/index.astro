@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import CollectionCard from '../../components/CollectionCard.astro';
+import { SITE } from '../../config/site';
+import { getStoreCollections } from '../../lib/collections';
+import { breadcrumbJsonLd, storesIndexJsonLd } from '../../lib/seo';
+
+const stores = getStoreCollections();
+const canonical = new URL('/stores/', SITE.url).toString();
+const crumbs = [
+  { name: 'Home', href: '/' },
+  { name: 'Stores', href: '/stores/' },
+];
+---
+
+<BaseLayout
+  title="Stores"
+  description="Browse every store with coupon codes and deals in the CouponGo archive."
+  canonical={canonical}
+  jsonLd={[storesIndexJsonLd(canonical), breadcrumbJsonLd(crumbs)]}
+>
+  <section class="page-hero">
+    <div class="mx-auto max-w-[1440px] px-4 py-7 sm:px-6">
+      <Breadcrumbs items={crumbs} />
+      <p class="eyebrow mt-5">The directory</p>
+      <h1 class="page-title mt-2 text-ink">
+        Every store, <span class="text-accent-text">one page</span>.
+      </h1>
+      <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
+        {stores.length} stores currently publish offers through CouponGo. Open a store to see all of
+        its voucher codes and deals in one place.
+      </p>
+      <div class="mt-5 flex flex-wrap gap-2">
+        <span class="chip">Stores · {stores.length}</span>
+        <a href="/categories/" class="chip">Browse categories</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-[1440px] px-4 py-8 sm:px-6">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {stores.map((collection) => <CollectionCard collection={collection} />)}
+    </div>
+  </section>
+</BaseLayout>

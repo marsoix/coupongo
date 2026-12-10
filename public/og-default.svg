@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="CouponGo">
+  <rect width="1200" height="630" fill="#ffffff"/>
+  <rect x="0" y="0" width="1200" height="96" fill="#008a04"/>
+  <text x="60" y="62" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="700" letter-spacing="7" fill="#ffffff">COUPONGO</text>
+  <text x="1140" y="60" text-anchor="end" font-family="'Courier New', monospace" font-size="17" letter-spacing="3" fill="#ffffff">COUPONGO.ONLINE</text>
+  <text x="60" y="220" font-family="Arial, Helvetica, sans-serif" font-size="76" font-weight="700" fill="#111827">Promo codes &amp; deals,</text>
+  <text x="60" y="304" font-family="Arial, Helvetica, sans-serif" font-size="76" font-weight="700" fill="#111827">gathered in one place.</text>
+  <text x="60" y="358" font-family="'Courier New', monospace" font-size="21" letter-spacing="3" fill="#006d03">VERIFIED OFFERS · UPDATED EVERY 12 HOURS</text>
+  <rect x="60" y="414" width="470" height="92" rx="14" fill="#e9f7ea" stroke="#008a04" stroke-width="3" stroke-dasharray="10 7"/>
+  <text x="84" y="448" font-family="'Courier New', monospace" font-size="15" letter-spacing="3" fill="#4b5563">PROMO CODE</text>
+  <text x="84" y="486" font-family="'Courier New', monospace" font-size="34" font-weight="700" letter-spacing="4" fill="#006d03">SAVE-WITH-CG</text>
+  <g transform="translate(980 494) rotate(-10)">
+    <circle r="86" fill="none" stroke="#008a04" stroke-width="5"/>
+    <circle r="73" fill="none" stroke="#008a04" stroke-width="2"/>
+    <text y="-6" text-anchor="middle" font-family="'Courier New', monospace" font-size="19" font-weight="700" letter-spacing="3" fill="#008a04">COUPON</text>
+    <text y="22" text-anchor="middle" font-family="'Courier New', monospace" font-size="19" font-weight="700" letter-spacing="3" fill="#008a04">VERIFIED</text>
+  </g>
+  <line x1="60" y1="552" x2="1140" y2="552" stroke="#e5e7eb"/>
+  <text x="60" y="582" font-family="'Courier New', monospace" font-size="16" letter-spacing="2" fill="#4b5563">AFFILIATE OFFERS · STORES · CATEGORIES · ONE-CLICK CODES</text>
+</svg>

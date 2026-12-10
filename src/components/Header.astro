@@ -1,0 +1,161 @@
+---
+import { SITE } from '../config/site';
+
+const pathname = Astro.url.pathname;
+
+function isActive(href: string): boolean {
+  if (href === '/') return pathname === '/' || pathname.startsWith('/coupon');
+  if (href === '/stores/') return pathname.startsWith('/store');
+  if (href === '/categories/') return pathname.startsWith('/category');
+  return pathname.startsWith(href.replace(/\/$/, ''));
+}
+---
+
+<header class="z-40 border-b border-line bg-paper/95 backdrop-blur-md md:sticky md:top-0">
+  <div class="mx-auto max-w-[1440px] px-4 sm:px-6">
+    <div class="flex flex-wrap items-center gap-3 py-3 md:h-16 md:flex-nowrap md:gap-5 md:py-0">
+      <a href="/" class="flex shrink-0 items-center gap-2.5" aria-label="CouponGo home">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-ink">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6Z" stroke-linejoin="round" />
+            <path d="M13 5v2M13 11v2M13 17v2" stroke-linecap="round" stroke-dasharray="1 3" />
+          </svg>
+        </span>
+        <span class="text-[1.35rem] font-extrabold tracking-tight text-ink">
+          Coupon<span class="text-accent-text">Go</span>
+        </span>
+      </a>
+
+      <form
+        id="site-search"
+        action="/"
+        method="get"
+        role="search"
+        class="order-3 w-full min-w-0 md:order-2 md:flex-1"
+      >
+        <div class="search-shell">
+          <label for="site-search-input" class="sr-only">{SITE.ui.searchLabel}</label>
+          <input
+            id="site-search-input"
+            name="q"
+            type="search"
+            class="search-input"
+            placeholder={SITE.ui.searchPlaceholder}
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="search"
+          />
+          <button type="submit" class="search-button" aria-label="Search coupons">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.2-3.2" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+      </form>
+
+      <nav class="order-2 ml-auto hidden items-center gap-0.5 md:order-3 lg:flex" aria-label="Main navigation">
+        {
+          SITE.nav.map((item) => {
+            const active = isActive(item.href);
+            return (
+              <a
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                class:list={[
+                  'rounded-full px-3 py-2 text-sm font-bold transition-colors',
+                  active ? 'bg-accent-soft text-accent-soft-ink' : 'text-muted hover:bg-surface hover:text-ink',
+                ]}
+              >
+                {item.label}
+              </a>
+            );
+          })
+        }
+      </nav>
+
+      <button
+        id="theme-toggle"
+        type="button"
+        class="order-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors hover:border-accent hover:text-accent-text md:order-4"
+        aria-label="Toggle dark mode"
+        title="Toggle dark mode"
+      >
+        <svg class="block h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41" stroke-linecap="round" />
+        </svg>
+      </button>
+    </div>
+
+    <nav class="-mx-1 flex items-center gap-4 overflow-x-auto pb-2 lg:hidden" aria-label="Main navigation">
+      {
+        SITE.nav.map((item) => {
+          const active = isActive(item.href);
+          return (
+            <a
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              class:list={[
+                'whitespace-nowrap text-sm font-bold transition-colors',
+                active ? 'text-accent-text' : 'text-muted hover:text-ink',
+              ]}
+            >
+              {item.label}
+            </a>
+          );
+        })
+      }
+    </nav>
+  </div>
+</header>
+
+<script is:inline>
+  (() => {
+    const toggle = document.getElementById('theme-toggle');
+    if (toggle) {
+      toggle.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        toggle.setAttribute('aria-pressed', String(isDark));
+        try {
+          localStorage.setItem('cg-theme', isDark ? 'dark' : 'light');
+        } catch {
+          /* no-op */
+        }
+      });
+    }
+
+    const form = document.getElementById('site-search');
+    const input = document.getElementById('site-search-input');
+    if (!form || !input) return;
+
+    const onHome = () => {
+      const path = window.location.pathname.replace(/index\.html$/, '');
+      return path === '/' || path === '';
+    };
+
+    let frame = 0;
+    const emit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        window.dispatchEvent(new CustomEvent('cg:search', { detail: input.value }));
+      });
+    };
+
+    input.addEventListener('input', emit);
+
+    window.addEventListener('cg:query', (event) => {
+      if (input.value !== event.detail) input.value = event.detail;
+    });
+
+    form.addEventListener('submit', (event) => {
+      if (!onHome()) return;
+      event.preventDefault();
+      emit();
+      document.getElementById('gallery')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  })();
+</script>

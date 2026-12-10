@@ -1,0 +1,82 @@
+{
+  "tags": [
+    {
+      "name": "Fashion & Apparel",
+      "slug": "fashion-apparel",
+      "description": "Clothing, shoes, bags and accessories from high-street and online fashion retailers.",
+      "keywords": ["fashion", "apparel", "clothing", "clothes", "dress", "shirt", "shoe", "shoes", "sneaker", "bag", "handbag", "jacket", "jeans", "lingerie", "jewellery", "jewelry", "watch", "wardrobe", "outfit"]
+    },
+    {
+      "name": "Electronics & Tech",
+      "slug": "electronics-tech",
+      "description": "Phones, laptops, audio, gadgets and smart-home hardware from technology retailers.",
+      "keywords": ["electronics", "laptop", "computer", "phone", "smartphone", "tablet", "headphone", "audio", "speaker", "camera", "gadget", "tech", "monitor", "keyboard", "gaming", "console", "smart home", "charger"]
+    },
+    {
+      "name": "Home & Garden",
+      "slug": "home-garden",
+      "description": "Furniture, decor, tools and garden supplies for the house and the outdoor space.",
+      "keywords": ["home", "garden", "furniture", "decor", "kitchen", "bedding", "mattress", "lighting", "tool", "diy", "plant", "outdoor", "sofa", "chair", "curtain", "cookware", "bathroom"]
+    },
+    {
+      "name": "Travel & Hotels",
+      "slug": "travel-hotels",
+      "description": "Flights, hotels, holiday rentals, tours and travel services.",
+      "keywords": ["travel", "hotel", "flight", "holiday", "vacation", "booking", "tour", "resort", "cruise", "train", "rental car", "hostel", "destination", "tourism", "airline"]
+    },
+    {
+      "name": "Health & Beauty",
+      "slug": "health-beauty",
+      "description": "Skincare, makeup, fragrance, pharmacy and wellness retailers.",
+      "keywords": ["beauty", "skincare", "makeup", "cosmetic", "perfume", "fragrance", "health", "pharmacy", "wellness", "supplement", "vitamin", "hair", "spa", "grooming", "dental"]
+    },
+    {
+      "name": "Food & Dining",
+      "slug": "food-dining",
+      "description": "Groceries, restaurants, meal kits, coffee and drink delivery.",
+      "keywords": ["food", "grocery", "restaurant", "meal", "recipe", "coffee", "tea", "wine", "beer", "delivery", "takeaway", "kitchen", "snack", "chocolate", "dining", "pizza"]
+    },
+    {
+      "name": "Finance & Insurance",
+      "slug": "finance-insurance",
+      "description": "Banking, credit cards, loans, investing and insurance offers.",
+      "keywords": ["bank", "banking", "credit card", "loan", "mortgage", "insurance", "invest", "finance", "financial", "savings", "cashback", "crypto", "pension", "broker"]
+    },
+    {
+      "name": "Software & Services",
+      "slug": "software-services",
+      "description": "Apps, subscriptions, hosting, security and professional services.",
+      "keywords": ["software", "app", "saas", "subscription", "hosting", "domain", "vpn", "security", "cloud", "digital", "service", "platform", "tool", "license", "productivity"]
+    },
+    {
+      "name": "Sports & Outdoors",
+      "slug": "sports-outdoors",
+      "description": "Sportswear, fitness equipment, cycling, camping and outdoor gear.",
+      "keywords": ["sport", "fitness", "gym", "running", "cycling", "bike", "camping", "hiking", "outdoor", "swim", "yoga", "football", "tennis", "training", "exercise"]
+    },
+    {
+      "name": "Kids & Toys",
+      "slug": "kids-toys",
+      "description": "Toys, games, baby gear and children's clothing.",
+      "keywords": ["kids", "children", "baby", "toy", "game", "puzzle", "lego", "pram", "stroller", "nursery", "school", "play", "board game", "doll"]
+    },
+    {
+      "name": "Pets",
+      "slug": "pets",
+      "description": "Pet food, supplies, grooming and veterinary services.",
+      "keywords": ["pet", "dog", "cat", "puppy", "kitten", "animal", "vet", "veterinary", "grooming", "aquarium", "bird", "pet food", "leash"]
+    },
+    {
+      "name": "Gifts & Flowers",
+      "slug": "gifts-flowers",
+      "description": "Flower delivery, personalised gifts, cards and celebrations.",
+      "keywords": ["gift", "flower", "bouquet", "personalised", "personalized", "celebration", "birthday", "anniversary", "wedding", "hamper"]
+    },
+    {
+      "name": "Other Deals",
+      "slug": "other-deals",
+      "description": "Offers that do not fit a single shopping category.",
+      "keywords": ["miscellaneous", "other", "general", "special"]
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import Gallery from '../../components/gallery/Gallery';
+import { SITE } from '../../config/site';
+import {
+  getCategoryCollections,
+  getRelatedCategories,
+  type CollectionSummary,
+} from '../../lib/collections';
+import { breadcrumbJsonLd, collectionJsonLd } from '../../lib/seo';
+import { categoryPath } from '../../lib/format';
+import {
+  categoryIndexShardPaths,
+  INITIAL_GALLERY_ITEMS,
+  toGalleryItems,
+} from '../../lib/gallery-index';
+
+export function getStaticPaths() {
+  return getCategoryCollections().map((collection) => ({
+    params: { slug: collection.slug },
+    props: { collection },
+  }));
+}
+
+interface Props {
+  collection: CollectionSummary;
+}
+
+const { collection } = Astro.props;
+const canonical = new URL(categoryPath(collection.slug), SITE.url).toString();
+const crumbs = [
+  { name: 'Home', href: '/' },
+  { name: 'Categories', href: '/categories/' },
+  { name: collection.title, href: categoryPath(collection.slug) },
+];
+const related = getRelatedCategories(collection, 6);
+const expiring = collection.items.filter((item) => item.era === 'Expiring soon').length;
+
+const initialItems = toGalleryItems(collection.items.slice(0, INITIAL_GALLERY_ITEMS));
+const indexShards =
+  collection.items.length > INITIAL_GALLERY_ITEMS
+    ? categoryIndexShardPaths(collection.slug, collection.items.length)
+    : [];
+---
+
+<BaseLayout
+  title={`${collection.title} Coupons`}
+  description={collection.metaDescription}
+  image={SITE.ogImage}
+  imageAlt={`${collection.title} coupons`}
+  canonical={canonical}
+  jsonLd={[collectionJsonLd(collection, canonical), breadcrumbJsonLd(crumbs)]}
+>
+  <section class="page-hero">
+    <div class="mx-auto max-w-[1440px] px-4 py-7 sm:px-6">
+      <Breadcrumbs items={crumbs} />
+      <div class="mt-5 flex flex-wrap items-start justify-between gap-5">
+        <div>
+          <p class="eyebrow">Category · {collection.items.length} offers</p>
+          <h1 class="page-title mt-2 text-ink">
+            {collection.title} <span class="text-accent-text">deals</span>
+          </h1>
+          <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">{collection.intro}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <span class="chip">{collection.items.length} offers</span>
+          <span class="chip">{collection.storeCount} stores</span>
+          <span class="chip">{expiring} expiring soon</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-[1440px] px-4 py-8 sm:px-6">
+    <Gallery
+      client:visible
+      initialItems={initialItems}
+      total={collection.items.length}
+      indexShards={indexShards}
+      ui={SITE.ui}
+      siteUrl={SITE.url}
+      itemsPerPage={SITE.itemsPerPage}
+    />
+
+    {
+      related.length > 0 && (
+        <div class="mt-10 border-t border-line pt-6">
+          <p class="eyebrow">Related categories</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            {related.map((candidate) => (
+              <a href={categoryPath(candidate.slug)} class="chip">
+                {candidate.title}
+                <span class="text-muted">{candidate.items.length}</span>
+              </a>
+            ))}
+          </div>
+          <a href="/categories/" class="mt-5 inline-flex text-xs font-bold text-accent-text hover:underline">
+            ← All categories
+          </a>
+        </div>
+      )
+    }
+  </section>
+</BaseLayout>

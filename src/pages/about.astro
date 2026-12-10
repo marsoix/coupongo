@@ -1,0 +1,105 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import { SITE } from '../config/site';
+import { getArchiveStats } from '../lib/offers';
+import { aboutJsonLd, breadcrumbJsonLd } from '../lib/seo';
+
+const stats = getArchiveStats();
+const canonical = new URL('/about/', SITE.url).toString();
+const crumbs = [
+  { name: 'Home', href: '/' },
+  { name: 'About', href: '/about/' },
+];
+---
+
+<BaseLayout
+  title="About"
+  description="About CouponGo: how the coupon archive is sourced from Awin, how the static site works, and the affiliate disclosure."
+  canonical={canonical}
+  jsonLd={[aboutJsonLd(canonical), breadcrumbJsonLd(crumbs)]}
+>
+  <section class="page-hero">
+    <div class="mx-auto max-w-[1440px] px-4 py-7 sm:px-6">
+      <Breadcrumbs items={crumbs} />
+      <p class="eyebrow mt-5">About the project</p>
+      <h1 class="page-title mt-2 max-w-3xl text-ink">
+        A coupon archive built to stay <span class="text-accent-text">fast</span>.
+      </h1>
+      <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
+        {SITE.name} collects current voucher codes and deals from Awin advertisers and publishes them
+        as a fast, static directory organised by store and category.
+      </p>
+      <dl class="mt-5 flex flex-wrap gap-2">
+        <div class="chip"><dt class="font-bold">Offers</dt><dd>{stats.total}</dd></div>
+        <div class="chip"><dt class="font-bold">Stores</dt><dd>{stats.stores}</dd></div>
+        <div class="chip"><dt class="font-bold">Categories</dt><dd>{stats.categories}</dd></div>
+        <div class="chip"><dt class="font-bold">Expiring soon</dt><dd>{stats.expiringSoon}</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-[1440px] px-4 py-8 sm:px-6">
+    <div class="grid gap-4 lg:grid-cols-3">
+      <div class="rounded-xl border border-line bg-surface-strong p-6">
+        <p class="eyebrow">01 / Data</p>
+        <h2 class="mt-2 text-xl font-extrabold tracking-tight text-ink">Official offers, kept current.</h2>
+        <div class="prose-commercial mt-3 text-sm">
+          <p>
+            Offers come from the Awin publisher API. A local Node script
+            (<code>scripts/fetch-data.mjs</code>) reads the publisher ID and token from
+            <code>.env</code>, pages through every available promotion, discards offers whose end
+            date has passed, and writes a compact JSON dataset with the store, code, affiliate link,
+            official promotion ID and expiry date.
+          </p>
+          <p>
+            A GitHub Actions workflow runs the sync every twelve hours, so codes disappear from the
+            site as soon as they expire. When no valid Awin credentials are configured, the pipeline
+            falls back to a clearly labelled demo catalogue so the site can still be built and
+            previewed.
+          </p>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-line bg-surface-strong p-6">
+        <p class="eyebrow">02 / Architecture</p>
+        <h2 class="mt-2 text-xl font-extrabold tracking-tight text-ink">Static by design.</h2>
+        <div class="prose-commercial mt-3 text-sm">
+          <p>
+            Astro renders every store, category and coupon page to HTML at build time. React handles
+            only the interactive layer: live search, combinable filters, progressive loading, the
+            quick-view dialog and one-click code copying.
+          </p>
+          <p>
+            The homepage ships a compact first page of records and then streams the rest of the index
+            in small JSON shards, so an archive of thousands of offers stays fast in the browser.
+            There is no database, no server and no user tracking.
+          </p>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-line bg-surface-strong p-6">
+        <p class="eyebrow">03 / Disclosure</p>
+        <h2 class="mt-2 text-xl font-extrabold tracking-tight text-ink">Affiliate links, plainly.</h2>
+        <div class="prose-commercial mt-3 text-sm">
+          <p>
+            CouponGo is an affiliate publisher. When you use an offer link, CouponGo may receive a
+            commission from the advertiser at no extra cost to you. Affiliate links are marked with
+            <code>rel="nofollow sponsored"</code> and open the advertiser's own site.
+          </p>
+          <p>
+            Codes and deals can change or expire without notice, and the advertiser's terms always
+            apply. Always check the final price and conditions on the store's checkout page before
+            completing a purchase.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <p class="mt-5 text-xs leading-relaxed text-muted">
+      Site identity, navigation and interface copy live in <code class="font-mono">src/config/site.ts</code>;
+      categories live in <code class="font-mono">src/data/taxonomy.json</code>; and the offer dataset is
+      <code class="font-mono">src/data/items.json</code>.
+    </p>
+  </section>
+</BaseLayout>

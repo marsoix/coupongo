@@ -1,0 +1,64 @@
+---
+import type { CollectionSummary } from '../lib/collections';
+import { categoryPath, storePath } from '../lib/format';
+import { brandTone, storeInitials } from '../lib/format';
+import { storeLogo } from '../lib/logos';
+import CategoryIcon from './CategoryIcon.astro';
+
+interface Props {
+  collection: CollectionSummary;
+}
+
+const { collection } = Astro.props;
+const href = collection.kind === 'store' ? storePath(collection.slug) : categoryPath(collection.slug);
+const tone = brandTone(collection.slug);
+const initials = collection.kind === 'store' ? storeInitials(collection.title) : 'CG';
+const logo = collection.kind === 'store' ? storeLogo(collection.slug) : null;
+const action = collection.kind === 'store' ? 'Shop store' : 'Browse deals';
+---
+
+<a href={href} class="offer-card group flex flex-col">
+  <div class={`brand-block brand-tone-${tone} min-h-[5.75rem]`}>
+    <span class="brand-ghost !text-[5rem]" aria-hidden="true">{initials}</span>
+    <span class="relative flex items-center gap-2">
+      <span class:list={['brand-logo', logo && 'has-logo']} aria-hidden="true">
+        {
+          logo ? (
+            <>
+              <span class="brand-logo-mono">{initials}</span>
+              <img
+                src={logo}
+                alt=""
+                width="34"
+                height="34"
+                loading="lazy"
+                decoding="async"
+                referrerpolicy="no-referrer"
+                class="brand-logo-img"
+                onerror="this.remove()"
+              />
+            </>
+          ) : collection.kind === 'store' ? (
+            initials
+          ) : (
+            <CategoryIcon slug={collection.slug} class="h-4 w-4" />
+          )
+        }
+      </span>
+      <span class="min-w-0">
+        <span class="brand-name block truncate">{collection.title}</span>
+        <span class="brand-cat block">{collection.eyebrow}</span>
+      </span>
+    </span>
+  </div>
+
+  <div class="flex flex-1 flex-col p-4">
+    <p class="line-clamp-2 text-sm leading-relaxed text-muted">{collection.description}</p>
+    <div class="mt-auto flex items-center justify-between gap-3 pt-4">
+      <span class="text-xs font-bold text-muted">{collection.items.length} offers</span>
+      <span class="text-xs font-extrabold text-accent-text transition-colors group-hover:text-accent-soft-ink">
+        {action} →
+      </span>
+    </div>
+  </div>
+</a>

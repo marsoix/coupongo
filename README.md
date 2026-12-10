@@ -1,0 +1,279 @@
+# CouponGo
+
+A static, SEO-friendly coupon and deals portal: promo codes, vouchers and offers organised by store and category. Built with **Astro + React + TypeScript + Tailwind CSS** and designed to stay fast as the catalogue grows.
+
+Live domain: [coupongo.online](https://coupongo.online)
+
+The site is fully static: no backend, database, accounts or tracking. It deploys for free on Cloudflare Pages.
+
+## Features
+
+- Groupon-style commercial layout: white and light-grey surfaces, dark text and a vibrant green accent for buttons, badges, discounts and promo codes.
+- Compact header with the CouponGo logo, a rounded live-search field that filters stores and offers as you type, navigation links and a light/dark toggle.
+- Horizontally scrollable category strip with lightweight SVG icons directly under the header.
+- Offers use clean pastel brand blocks instead of cover photos, so cards stay dense and the homepage ships almost no image weight.
+- Official Awin store logos when the advertiser feed provides one, with the clean two-letter monogram as a fallback.
+- Offer cards with one-click promo-code copying.
+- Store pages at `/store/[slug]/` and category pages at `/category/[slug]/`; offers open in a quick-view dialog instead of per-coupon pages.
+- Affiliate links marked `rel="nofollow sponsored"`.
+- Instant client-side search by store, category, title or code.
+- Combinable filters for category, store, expiry and offer type.
+- Quick-view dialog with code copy, offer details and a direct shop link, opened from every offers grid (`/`, `/store/[slug]/`, `/category/[slug]/`).
+- Responsive 4-column deals grid with "Load more" pagination.
+- JSON-LD (`Offer`, `CollectionPage`, `BreadcrumbList`, `WebSite`, `Organization`), dynamic Open Graph/Twitter tags, `sitemap.xml` and `robots.txt` for `coupongo.online`.
+- Cloudflare Pages `_headers` file with caching and security defaults.
+
+## Design system
+
+The visual language is defined with CSS custom properties in
+`src/styles/global.css` and exposed to Tailwind through `@theme inline`:
+
+| Token | Light | Use |
+| --- | --- | --- |
+| `--paper` | `#ffffff` | Page background |
+| `--surface` | `#f5f7f8` | Secondary sections, tints |
+| `--ink` | `#111827` | Primary text |
+| `--accent` | `#008a04` | Buttons, badges, promo codes, banners |
+| `--accent-text` | `#006d03` | Green text on white/grey (contrast-safe) |
+| `--accent-soft` | `#e9f7ea` | Soft green chips and code boxes |
+
+`--accent` is only used for backgrounds with white text; for small green text
+on light surfaces use `text-accent-text` (or `text-accent-soft-ink` on a soft
+green background) so every combination stays above WCAG AA 4.5:1. Dark mode
+re-maps the same tokens to a near-black palette with a brighter green accent.
+
+Offer cards render a deterministic pastel brand block (`brand-tone-0` …
+`brand-tone-5`, chosen by `brandTone(slug)`) with the store mark, category,
+offer title, expiry, green discount label and the `Get code` / `Get deal`
+action. The store mark is the official Awin logo when `store-logos.json` has
+one for that slug, otherwise the two-letter monogram.
+
+## Scalable gallery index
+
+The gallery does **not** ship the whole catalogue to the browser. Each offer is
+reduced to a compact `GalleryItem` and split into 250-record JSON shards:
+
+- The homepage embeds only the first 24 compact records in the HTML.
+- After hydration, `Gallery.tsx` fetches `/data/archive-index/1.json`, `2.json`, … progressively and merges them by id.
+- Store and category pages embed the whole collection when it fits on the first page (24 records); larger collections fetch `/data/stores/[slug]/[page].json` and `/data/categories/[slug]/[page].json` instead. Shard endpoints are only generated for collections that actually need them.
+- Full offer details (code, terms, promotion ID, expiry and affiliate link) live in the quick-view dialog, so no per-coupon HTML pages are generated.
+
+## Data ingestion
+
+`scripts/fetch-data.mjs` reads the Awin credentials from `.env` and calls:
+
+```text
+POST https://api.awin.com/publisher/{AWIN_PUBLISHER_ID}/promotions
+Authorization: Bearer {AWIN_API_TOKEN}
+
+{
+  "filters": { "membership": "all", "type": "all", "status": "active" },
+  "pagination": { "page": 1, "pageSize": 200 }
+}
+```
+
+It pages through every available result (Awin's limit is 20 calls per minute, so
+requests are paced), keeps only offers that have not expired, normalises the
+advertiser, voucher code, tracked deeplink, promotion ID and dates, and writes
+`src/data/items.json`.
+
+### Dataset size guardrails
+
+The raw feed can hold tens of thousands of promotions, but every offer becomes
+a gallery record, a data shard and an internal link, so the catalogue is capped
+before it is written:
+
+1. **Coded offers first.** Offers with a voucher code are always preferred over no-code deals.
+2. **Per-store cap.** `MAX_OFFERS_PER_STORE` (default 20) stops one advertiser from filling the archive.
+3. **Enough coded offers.** Once a store has `MIN_CODED_PER_STORE` (default 1) coded offers, its no-code offers are dropped.
+4. **Global cap.** The best `MAX_OFFERS` (default 2000) records survive, coded offers and the nearest expiry first.
+
+```dotenv
+MAX_OFFERS=2000            # offers written to src/data/items.json
+MAX_OFFERS_PER_STORE=20    # max offers kept per store
+MIN_CODED_PER_STORE=1      # coded offers before a store's no-code offers are dropped
+```
+
+With the default limits the site builds ~900 static pages in under 30 seconds
+and the `dist` folder stays well under 50 MB, whatever the feed size.
+
+It then reads the joined programmes feed
+(`GET /publishers/{publisherId}/programmes`) to pick up each advertiser's
+official `logoUrl` and writes `src/data/store-logos.json`, keyed by store slug.
+Only HTTPS logos hosted by Awin are kept. The logo step is optional: if the
+endpoint rejects the token or a store has no logo, the site renders the
+two-letter monogram instead and the sync still succeeds.
+
+Each record contains:
+
+```ts
+{
+  id, title, description, store, storeSlug, code, affiliateUrl, url,
+  startDate, endDate, date, year, era, provider, officialId, offerType,
+  sourceUrl, terms, tags
+}
+```
+
+The gallery and quick view render deterministic pastel brand blocks from
+`brandTone(slug)` instead of per-offer cover images, so no image assets are
+generated per offer and the cards stay dense with zero image requests.
+
+### Credentials and demo mode
+
+`AWIN_PUBLISHER_ID` and `AWIN_API_TOKEN` are read from `.env`. When they are
+missing, placeholders, or rejected by Awin, the script writes a clearly labelled
+demo catalogue (`src/data/dataset-meta.json` with `"demo": true`) so the site can
+still be built and previewed. Set `REQUIRE_LIVE_DATA=1` to fail instead.
+Transient Awin server errors are retried, and if the feed fails partway through
+the offers already collected are written rather than falling back to the demo
+catalogue.
+
+```dotenv
+AWIN_PUBLISHER_ID=your-awin-publisher-id
+AWIN_API_TOKEN=your-awin-api-token
+# SITE_URL=https://coupongo.online
+# REQUIRE_LIVE_DATA=1
+# Dataset caps (see "Dataset size guardrails" above)
+# MAX_OFFERS=2000
+# MAX_OFFERS_PER_STORE=20
+# MIN_CODED_PER_STORE=1
+```
+
+## Routes
+
+| Route | Content |
+| --- | --- |
+| `/` | Featured banner, live-search deals grid, categories and stores |
+| `/store/[slug]/` | All offers from one store, quick view per offer |
+| `/category/[slug]/` | All offers in one category, quick view per offer |
+| `/stores/` | Store directory |
+| `/categories/` | Category directory |
+| `/about/` | About, data sources and disclosure |
+| `/sitemap.xml` | Sitemap index (plus `/sitemap-0.xml`) |
+
+Per-coupon pages were removed from the build: opening a card or offer title
+anywhere opens the quick-view dialog instead, which keeps the page count (and
+the sitemap) proportional to stores and categories rather than to the offer
+count.
+
+## Tech stack
+
+| Layer | Choice |
+| --- | --- |
+| Framework | Astro (static output) |
+| Interactive UI | React islands |
+| Language | TypeScript |
+| Styling | Tailwind CSS (v4 via `@tailwindcss/vite`) |
+| Data | Awin publisher API |
+| Hosting | Cloudflare Pages |
+
+## Requirements
+
+- Node.js **20.12+** (Node 22/24 recommended)
+- npm 9+
+
+## Commands
+
+```bash
+npm install
+npm run fetch:data   # sync offers from Awin
+npm run dev          # local dev server
+npm run build        # static build to dist/
+npm run preview      # preview the built site
+npx tsc --noEmit     # type check
+```
+
+## GitHub Actions
+
+`.github/workflows/sync-coupons.yml` runs every 12 hours (and on demand). It
+installs dependencies, fetches the latest Awin offers with the
+`AWIN_PUBLISHER_ID` and `AWIN_API_TOKEN` repository secrets, type-checks,
+builds the site, commits the refreshed dataset back to the repository and
+uploads the build as an artifact.
+
+Add the two secrets under **Settings → Secrets and variables → Actions**.
+
+## Project structure
+
+```text
+.
+├── .github/workflows/sync-coupons.yml
+├── public/
+│   ├── _headers
+│   ├── favicon.svg
+│   └── og-default.svg / og-default.jpg
+├── scripts/
+│   └── fetch-data.mjs             # Awin extractor with MAX_OFFERS caps
+├── src/
+│   ├── components/
+│   │   ├── gallery/
+│   │   │   ├── CopyCode.tsx
+│   │   │   ├── FilterSelect.tsx
+│   │   │   ├── Gallery.tsx
+│   │   │   ├── OfferCard.tsx
+│   │   │   ├── QuickView.tsx
+│   │   │   └── icons.tsx
+│   │   ├── Breadcrumbs.astro
+│   │   ├── CategoryBar.astro
+│   │   ├── CategoryIcon.astro
+│   │   ├── CollectionCard.astro
+│   │   ├── Footer.astro
+│   │   ├── Header.astro
+│   │   └── OfferTile.astro
+│   ├── config/site.ts
+│   ├── data/
+│   │   ├── dataset-meta.json
+│   │   ├── items.json
+│   │   ├── store-logos.json
+│   │   └── taxonomy.json
+│   ├── layouts/BaseLayout.astro
+│   ├── lib/
+│   │   ├── collections.ts
+│   │   ├── era.ts
+│   │   ├── filter-offers.ts
+│   │   ├── format.ts
+│   │   ├── gallery-index.ts
+│   │   ├── logos.ts
+│   │   ├── offers.ts
+│   │   ├── seo.ts
+│   │   ├── share.ts
+│   │   └── slug.ts
+│   ├── pages/
+│   │   ├── categories/index.astro
+│   │   ├── category/[slug].astro
+│   │   ├── data/archive-index/[page].json.ts
+│   │   ├── data/categories/[slug]/[page].json.ts
+│   │   ├── data/stores/[slug]/[page].json.ts
+│   │   ├── stores/index.astro
+│   │   ├── store/[slug].astro
+│   │   ├── 404.astro
+│   │   ├── about.astro
+│   │   ├── index.astro
+│   │   └── robots.txt.ts
+│   ├── styles/global.css
+│   └── types/offer.ts
+├── astro.config.mjs
+├── package.json
+└── tsconfig.json
+```
+
+## Deploying to Cloudflare Pages
+
+1. Push this folder to a Git repository (GitHub/GitLab).
+2. In the Cloudflare dashboard go to **Workers & Pages → Create → Pages → Connect to Git**.
+3. Select the repository and use:
+   - **Framework preset:** Astro
+   - **Build command:** `npm run build`
+   - **Build output directory:** `dist`
+   - **Node version:** `NODE_VERSION=20.12` or higher
+4. Add `SITE_URL=https://coupongo.online` if the domain differs from the fallback.
+5. Deploy.
+
+No adapter or server runtime is required. `public/_headers` is copied to `dist/_headers` and picked up by Cloudflare Pages automatically.
+
+## Affiliate disclosure
+
+CouponGo is an affiliate publisher. When you use an offer link, CouponGo may
+receive a commission from the advertiser at no extra cost to you. Codes and
+deals can change or expire without notice, and the advertiser's terms always
+apply.
