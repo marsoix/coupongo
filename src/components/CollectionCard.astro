@@ -15,6 +15,10 @@ const tone = brandTone(collection.slug);
 const initials = collection.kind === 'store' ? storeInitials(collection.title) : 'CG';
 const logo = collection.kind === 'store' ? storeLogo(collection.slug) : null;
 const action = collection.kind === 'store' ? 'Shop store' : 'Browse deals';
+const market =
+  collection.kind === 'store' && collection.region && collection.region.code !== 'Global'
+    ? collection.region.code
+    : '';
 ---
 
 <a href={href} class="offer-card group flex flex-col">
@@ -47,7 +51,7 @@ const action = collection.kind === 'store' ? 'Shop store' : 'Browse deals';
       </span>
       <span class="min-w-0">
         <span class="brand-name block truncate">{collection.title}</span>
-        <span class="brand-cat block">{collection.eyebrow}</span>
+        <span class="brand-cat block">{collection.eyebrow}{market ? ` · ${market}` : ''}</span>
       </span>
     </span>
   </div>

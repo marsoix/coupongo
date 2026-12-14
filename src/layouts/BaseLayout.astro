@@ -1,6 +1,6 @@
 ---
 import { SITE } from '../config/site';
-import { absoluteUrl, pageTitle, safeJsonLd } from '../lib/seo';
+import { absoluteUrl, canonicalUrl, pageTitle, safeJsonLd } from '../lib/seo';
 import Header from '../components/Header.astro';
 import CategoryBar from '../components/CategoryBar.astro';
 import Footer from '../components/Footer.astro';
@@ -28,7 +28,7 @@ const {
   noindex = false,
 } = Astro.props;
 
-const canonicalUrl = canonical ?? new URL(Astro.url.pathname, SITE.url).toString();
+const canonicalHref = canonicalUrl(canonical ?? Astro.url.pathname);
 const imageUrl = absoluteUrl(image);
 const fullTitle = pageTitle(title);
 const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
@@ -41,7 +41,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonicalUrl} />
+    <link rel="canonical" href={canonicalHref} />
     {noindex ? <meta name="robots" content="noindex, nofollow" /> : <meta name="robots" content="index, follow, max-image-preview:large" />}
     <meta name="generator" content={Astro.generator} />
     <meta name="theme-color" content={SITE.themeColor} />
@@ -55,7 +55,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <meta property="og:type" content={type} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:url" content={canonicalHref} />
     <meta property="og:image" content={imageUrl} />
     <meta property="og:image:alt" content={imageAlt} />
 

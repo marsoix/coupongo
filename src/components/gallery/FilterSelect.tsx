@@ -7,9 +7,17 @@ interface Props {
   allLabel: string;
   options: FilterOption[];
   onChange: (value: string) => void;
+  formatOption?: (option: FilterOption) => string;
 }
 
-export default function FilterSelect({ label, value, allLabel, options, onChange }: Props) {
+export default function FilterSelect({
+  label,
+  value,
+  allLabel,
+  options,
+  onChange,
+  formatOption,
+}: Props) {
   return (
     <label className="relative inline-flex items-center">
       <span className="sr-only">{label}</span>
@@ -22,7 +30,7 @@ export default function FilterSelect({ label, value, allLabel, options, onChange
         <option value="">{allLabel}</option>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.value} ({option.count})
+            {formatOption ? formatOption(option) : `${option.value} (${option.count})`}
           </option>
         ))}
       </select>

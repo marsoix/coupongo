@@ -2,14 +2,15 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { GalleryItem, GalleryUi } from '../../types/offer';
 import CopyCodeButton from './CopyCode';
+import SaveDeal from './SaveDeal';
 import { ArrowUpRightIcon, CloseIcon } from './icons';
 import { brandTone, discountLabel, expiryLabel, storeInitials } from '../../lib/format';
+import { regionInfo } from '../../lib/region';
 import { storeLogo } from '../../lib/logos';
 
 interface Props {
   item: GalleryItem;
   ui: GalleryUi;
-  siteUrl: string;
   onClose: () => void;
 }
 
@@ -28,10 +29,14 @@ export default function QuickView({ item, ui, onClose }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
-  const storeHref = `/store/${item.storeSlug}/`;
+  const storeHref = item.storePage
+    ? `/store/${item.storeSlug}/`
+    : `/?store=${encodeURIComponent(item.store)}`;
   const tone = brandTone(item.storeSlug);
   const initials = storeInitials(item.store);
   const logo = storeLogo(item.storeSlug);
+  const region = regionInfo(item.region);
+  const title = item.title;
 
   useEffect(() => {
     setMounted(true);
@@ -149,9 +154,19 @@ export default function QuickView({ item, ui, onClose }: Props) {
             <a href={storeHref} className="text-xs font-extrabold uppercase tracking-wider text-accent-text hover:underline">
               {item.store}
             </a>
-            <h2 id={titleId} className="mt-2 text-2xl font-extrabold leading-tight tracking-tight text-ink">
-              {item.title}
-            </h2>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="region-pill">{region.code === 'Global' ? 'Global' : region.code}</span>
+              <span className="text-xs font-semibold text-muted">
+                {region.name}
+                {region.currency ? ` · ${region.currency} ${region.currencySymbol}` : ''}
+              </span>
+            </div>
+            <div className="mt-2 flex items-start justify-between gap-3">
+              <h2 id={titleId} className="text-2xl font-extrabold leading-tight tracking-tight text-ink">
+                {title}
+              </h2>
+              <SaveDeal item={item} ui={ui} />
+            </div>
             <p className="mt-2 text-xs font-semibold text-muted">
               {item.officialId} · {item.offerType}
             </p>
@@ -197,7 +212,7 @@ export default function QuickView({ item, ui, onClose }: Props) {
                 <ArrowUpRightIcon className="h-4 w-4" />
               </a>
               <a href={storeHref} className="btn w-full">
-                {ui.openSource}
+                {item.storePage ? ui.openSource : `More from ${item.store}`}
               </a>
             </div>
           </div>

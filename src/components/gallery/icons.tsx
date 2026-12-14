@@ -93,6 +93,21 @@ export function ArrowRightIcon({ className = 'h-4 w-4' }: IconProps) {
   );
 }
 
+export function BookmarkIcon({ className = 'h-4 w-4', filled = false }: IconProps & { filled?: boolean }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill={filled ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      aria-hidden="true"
+    >
+      <path d="M6 4h12v17l-6-4.2L6 21V4Z" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function PercentIcon({ className = 'h-4 w-4' }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">

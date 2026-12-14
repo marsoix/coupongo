@@ -3,10 +3,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Breadcrumbs from '../components/Breadcrumbs.astro';
 import { SITE } from '../config/site';
 import { getArchiveStats } from '../lib/offers';
-import { aboutJsonLd, breadcrumbJsonLd } from '../lib/seo';
+import { aboutJsonLd, breadcrumbJsonLd, canonicalUrl } from '../lib/seo';
 
 const stats = getArchiveStats();
-const canonical = new URL('/about/', SITE.url).toString();
+const canonical = canonicalUrl('/about/');
 const crumbs = [
   { name: 'Home', href: '/' },
   { name: 'About', href: '/about/' },

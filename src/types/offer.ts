@@ -50,6 +50,10 @@ export interface GalleryItem {
   officialId: string;
   offerType: string;
   tags: string[];
+  /** Country / region code derived from the store, language or currency. */
+  region: string;
+  /** Whether /store/[slug]/ exists for this store. */
+  storePage: boolean;
 }
 
 /** Interface copy consumed by the client-side gallery island. */
@@ -61,10 +65,14 @@ export interface GalleryUi {
   filterExpiry: string;
   filterStore: string;
   filterOfferType: string;
+  filterRegion: string;
   allCategories: string;
   allExpiries: string;
   allStores: string;
   allOfferTypes: string;
+  allRegions: string;
+  saveDeal: string;
+  savedDeal: string;
   activeFilters: string;
   clearFilters: string;
   works: string;

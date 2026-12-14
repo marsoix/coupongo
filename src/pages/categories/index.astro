@@ -2,12 +2,11 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import CollectionCard from '../../components/CollectionCard.astro';
-import { SITE } from '../../config/site';
 import { getCategoryCollections } from '../../lib/collections';
-import { breadcrumbJsonLd, categoriesIndexJsonLd } from '../../lib/seo';
+import { breadcrumbJsonLd, canonicalUrl, categoriesIndexJsonLd } from '../../lib/seo';
 
 const categories = getCategoryCollections();
-const canonical = new URL('/categories/', SITE.url).toString();
+const canonical = canonicalUrl('/categories/');
 const crumbs = [
   { name: 'Home', href: '/' },
   { name: 'Categories', href: '/categories/' },

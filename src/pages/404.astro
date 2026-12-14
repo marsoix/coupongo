@@ -1,9 +1,11 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import OfferTile from '../components/OfferTile.astro';
-import { offers } from '../lib/offers';
+import { getStoreCollections } from '../lib/collections';
 
-const suggestions = offers.slice(0, 4);
+const suggestions = getStoreCollections()
+  .slice(0, 4)
+  .flatMap((collection) => (collection.items[0] ? [collection.items[0]] : []));
 ---
 
 <BaseLayout title="Page not found" description="This page is missing from CouponGo." noindex>
@@ -24,7 +26,7 @@ const suggestions = offers.slice(0, 4);
     {
       suggestions.length > 0 && (
         <div class="mt-10 border-t border-line pt-7">
-          <p class="eyebrow">A few offers from the archive</p>
+          <h2 class="eyebrow">A few offers from the archive</h2>
           <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {suggestions.map((item) => <OfferTile item={item} />)}
           </div>

@@ -1,8 +1,8 @@
 ---
 import type { OfferRecord } from '../types/offer';
-import { SITE } from '../config/site';
-import { brandTone, discountLabel, expiryLabel, storeInitials, storePath } from '../lib/format';
-import { storeLogo } from '../lib/logos';
+import { expiryLabel, storePath } from '../lib/format';
+import { itemRegion, regionInfo } from '../lib/region';
+import { cleanOfferTitle, dealBadge } from '../lib/titles';
 
 interface Props {
   item: OfferRecord;
@@ -10,85 +10,37 @@ interface Props {
 
 const { item } = Astro.props;
 const href = storePath(item.storeSlug);
-const tone = brandTone(item.storeSlug);
-const initials = storeInitials(item.store);
-const logo = storeLogo(item.storeSlug);
+const region = regionInfo(itemRegion(item.store, item.title, item.description));
+const title = cleanOfferTitle(item.title, '', item.store);
 ---
 
-<article class="offer-card group flex flex-col">
-  <a href={href} class={`brand-block brand-tone-${tone}`}>
-    <span class="sr-only">View offer: </span>
-    <span class={`pill absolute left-3 top-3 ${item.code ? 'pill-verified' : 'pill-hot'}`}>
-      {item.code ? SITE.ui.verifiedCode : SITE.ui.hotDeal}
-    </span>
-    <span class="brand-ghost" aria-hidden="true">{initials}</span>
-    <span class="relative flex items-center gap-2">
-      <span class:list={['brand-logo', logo && 'has-logo']} aria-hidden="true">
-        {
-          logo ? (
-            <>
-              <span class="brand-logo-mono">{initials}</span>
-              <img
-                src={logo}
-                alt=""
-                width="34"
-                height="34"
-                loading="lazy"
-                decoding="async"
-                referrerpolicy="no-referrer"
-                class="brand-logo-img"
-                onerror="this.remove()"
-              />
-            </>
-          ) : (
-            initials
-          )
-        }
-      </span>
-      <span class="min-w-0">
-        <span class="brand-name block truncate">{item.store}</span>
-        <span class="brand-cat block truncate">{item.tags[0] ?? 'Offer'}</span>
-      </span>
-    </span>
-  </a>
+<article class="deal-row">
+  <div class="deal-badge" aria-hidden="true">
+    <span class="deal-badge-value">{dealBadge(item.title, Boolean(item.code))}</span>
+    <span class="deal-badge-region">{region.code === 'Global' ? 'GLOBAL' : region.code}</span>
+  </div>
 
-  <div class="flex flex-1 flex-col p-3.5">
-    <a href={href} class="line-clamp-2 text-[0.95rem] font-bold leading-snug text-ink transition-colors hover:text-accent-text">
-      {item.title}
-    </a>
-
-    <p class="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-muted">
-      <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      {expiryLabel(item.endDate)}
+  <div class="deal-body">
+    <p class="deal-eyebrow">
+      <a href={href} class="deal-store">{item.store}</a>
+      <span aria-hidden="true">·</span>
+      <span class="truncate">{item.tags[0] ?? 'Offer'}</span>
     </p>
+    <h3 class="deal-title">
+      <a href={href} title={title}>{title}</a>
+    </h3>
+    <p class="deal-meta">
+      <span>{expiryLabel(item.endDate)}</span>
+      {item.code && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span class="deal-code">{item.code}</span>
+        </>
+      )}
+    </p>
+  </div>
 
-    <p class="mt-2 text-xl font-extrabold tracking-tight text-accent-text">{discountLabel(item.title)}</p>
-
-    <div class="mt-auto pt-3">
-      {
-        item.code ? (
-          <div class="flex items-stretch gap-2">
-            <span class="code-chip min-w-0 flex-1 justify-start truncate" title={item.code}>
-              {item.code}
-            </span>
-            <a href={href} class="deal-btn w-auto shrink-0 px-3">
-              {SITE.ui.openSource}
-            </a>
-          </div>
-        ) : (
-          <a
-            href={item.affiliateUrl}
-            target="_blank"
-            rel="nofollow sponsored noopener noreferrer"
-            class="deal-btn"
-          >
-            Get deal <span aria-hidden="true">→</span>
-          </a>
-        )
-      }
-    </div>
+  <div class="deal-actions">
+    <a href={href} class="deal-btn deal-btn-copy">View store</a>
   </div>
 </article>

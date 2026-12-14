@@ -1,6 +1,5 @@
 ---
 import { getCategoryCollections } from '../lib/collections';
-import CategoryIcon from './CategoryIcon.astro';
 
 const categories = getCategoryCollections();
 const pathname = Astro.url.pathname;
@@ -29,12 +28,6 @@ const shortLabels: Record<string, string> = {
       class="category-link"
       aria-current={pathname.startsWith('/categories') ? 'page' : undefined}
     >
-      <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-        <rect x="3" y="3" width="7" height="7" rx="1.2" />
-        <rect x="14" y="3" width="7" height="7" rx="1.2" />
-        <rect x="3" y="14" width="7" height="7" rx="1.2" />
-        <rect x="14" y="14" width="7" height="7" rx="1.2" />
-      </svg>
       <span>All deals</span>
     </a>
 
@@ -47,7 +40,6 @@ const shortLabels: Record<string, string> = {
             pathname.startsWith(`/category/${collection.slug}`) ? 'page' : undefined
           }
         >
-          <CategoryIcon slug={collection.slug} class="h-4 w-4 shrink-0" />
           <span>{shortLabels[collection.slug] ?? collection.title}</span>
         </a>
       ))

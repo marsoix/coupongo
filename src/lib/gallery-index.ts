@@ -1,4 +1,7 @@
 import type { GalleryItem, OfferRecord } from '../types/offer';
+import { hasStorePage } from './collections';
+import { itemRegion } from './region';
+import { cleanOfferTitle } from './titles';
 
 /**
  * Size of each JSON shard served from /data/archive-index/ and the
@@ -8,13 +11,13 @@ import type { GalleryItem, OfferRecord } from '../types/offer';
 export const INDEX_SHARD_SIZE = 250;
 
 /** How many compact records are embedded in the initial HTML payload. */
-export const INITIAL_GALLERY_ITEMS = 24;
+export const INITIAL_GALLERY_ITEMS = 8;
 
 /** Strip a full offer record down to the fields the gallery actually uses. */
 export function toGalleryItem(item: OfferRecord): GalleryItem {
   return {
     id: item.id,
-    title: item.title,
+    title: cleanOfferTitle(item.title, item.description, item.store),
     store: item.store,
     storeSlug: item.storeSlug,
     code: item.code,
@@ -25,6 +28,8 @@ export function toGalleryItem(item: OfferRecord): GalleryItem {
     officialId: item.officialId,
     offerType: item.offerType,
     tags: item.tags,
+    region: itemRegion(item.store, item.title, item.description),
+    storePage: hasStorePage(item.storeSlug),
   };
 }
 

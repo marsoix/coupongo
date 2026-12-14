@@ -9,19 +9,23 @@ The site is fully static: no backend, database, accounts or tracking. It deploys
 ## Features
 
 - Groupon-style commercial layout: white and light-grey surfaces, dark text and a vibrant green accent for buttons, badges, discounts and promo codes.
-- Compact header with the CouponGo logo, a rounded live-search field that filters stores and offers as you type, navigation links and a light/dark toggle.
-- Horizontally scrollable category strip with lightweight SVG icons directly under the header.
-- Offers use clean pastel brand blocks instead of cover photos, so cards stay dense and the homepage ships almost no image weight.
-- Official Awin store logos when the advertiser feed provides one, with the clean two-letter monogram as a fallback.
-- Offer cards with one-click promo-code copying.
+- Compact header with the CouponGo logo, a rounded live-search field that filters stores and offers as you type, a quick Country / Region selector, a Saved Deals counter, navigation links and a light/dark toggle.
+- Horizontally scrollable category strip directly under the header.
+- Compact horizontal offer list (badge · store/category · clean title · expiry · action) that fits 7–9 deals per desktop screen and stacks cleanly on mobile.
+- Country / Region detection for every store and offer, derived from advertiser names (`Acer ES`, `2GO Software DE`, `TAFER Hotels & Resorts (US)`), feed language and currency. The region filter is the first control in the filter bar, persists in `localStorage` and also scopes the featured banner and the All stores dropdown.
+- Value badge per offer (`-20%`, `20% OFF`, `FREE SHIPPING`, `VERIFIED DEAL`…) plus a US / UK / ES / DE / Global region label.
+- Saved Deals: a bookmark button on every offer stores it in `localStorage`, with a counter and quick panel in the header.
+- Cleaned offer titles: dangling feed titles such as `XMAS Deal:` are completed with the real offer description.
+- One-click promo-code copying with a `Copied!` confirmation (and direct shop opening on the deal row).
 - Store pages at `/store/[slug]/` and category pages at `/category/[slug]/`; offers open in a quick-view dialog instead of per-coupon pages.
 - Affiliate links marked `rel="nofollow sponsored"`.
 - Instant client-side search by store, category, title or code.
-- Combinable filters for category, store, expiry and offer type.
-- Quick-view dialog with code copy, offer details and a direct shop link, opened from every offers grid (`/`, `/store/[slug]/`, `/category/[slug]/`).
-- Responsive 4-column deals grid with "Load more" pagination.
-- JSON-LD (`Offer`, `CollectionPage`, `BreadcrumbList`, `WebSite`, `Organization`), dynamic Open Graph/Twitter tags, `sitemap.xml` and `robots.txt` for `coupongo.online`.
+- Combinable filters for region, category, store, expiry and offer type.
+- Quick-view dialog with code copy, offer details and a direct shop link, opened from every offers list (`/`, `/store/[slug]/`, `/category/[slug]/`).
+- Region-aware `<title>` and meta descriptions for regional stores (`Acer ES` → Spain · EUR €) to avoid country cannibalisation.
+- JSON-LD (`WebSite` + `SearchAction`, `Organization`, `ItemList`/`Offer`, `CollectionPage`, `BreadcrumbList`), dynamic Open Graph/Twitter tags, canonical HTTPS URLs, `sitemap.xml` and `robots.txt` for `coupongo.online`.
 - Cloudflare Pages `_headers` file with caching and security defaults.
+- `npm run audit`: checks dist size/file count, canonical URLs, duplicate metadata, JSON-LD validity, broken internal links and sitemap consistency.
 
 ## Design system
 
@@ -42,10 +46,14 @@ on light surfaces use `text-accent-text` (or `text-accent-soft-ink` on a soft
 green background) so every combination stays above WCAG AA 4.5:1. Dark mode
 re-maps the same tokens to a near-black palette with a brighter green accent.
 
-Offer cards render a deterministic pastel brand block (`brand-tone-0` …
-`brand-tone-5`, chosen by `brandTone(slug)`) with the store mark, category,
-offer title, expiry, green discount label and the `Get code` / `Get deal`
-action. The store mark is the official Awin logo when `store-logos.json` has
+Offer rows render a compact horizontal layout: a value badge (saving extracted from
+the title plus the region code), the store and category, the cleaned offer title,
+expiry/verification meta, and the primary action (`Get code` copies the code and
+opens the shop; `Get deal` follows the affiliate link) next to a bookmark button
+for Saved Deals. Collection cards for stores and categories keep the
+deterministic pastel brand block (`brand-tone-0` … `brand-tone-5`, chosen by
+`brandTone(slug)`) with the store mark and a region suffix when the advertiser is
+regional. The store mark is the official Awin logo when `store-logos.json` has
 one for that slug, otherwise the two-letter monogram.
 
 ## Scalable gallery index
@@ -53,9 +61,9 @@ one for that slug, otherwise the two-letter monogram.
 The gallery does **not** ship the whole catalogue to the browser. Each offer is
 reduced to a compact `GalleryItem` and split into 250-record JSON shards:
 
-- The homepage embeds only the first 24 compact records in the HTML.
+- The homepage embeds only the first 8 compact records in the HTML.
 - After hydration, `Gallery.tsx` fetches `/data/archive-index/1.json`, `2.json`, … progressively and merges them by id.
-- Store and category pages embed the whole collection when it fits on the first page (24 records); larger collections fetch `/data/stores/[slug]/[page].json` and `/data/categories/[slug]/[page].json` instead. Shard endpoints are only generated for collections that actually need them.
+- Store and category pages embed the first 8 records and fetch `/data/stores/[slug]/[page].json` and `/data/categories/[slug]/[page].json` for the rest. Shard endpoints are only generated for collections that actually need them.
 - Full offer details (code, terms, promotion ID, expiry and affiliate link) live in the quick-view dialog, so no per-coupon HTML pages are generated.
 
 ## Data ingestion
@@ -94,8 +102,12 @@ MAX_OFFERS_PER_STORE=20    # max offers kept per store
 MIN_CODED_PER_STORE=1      # coded offers before a store's no-code offers are dropped
 ```
 
-With the default limits the site builds ~900 static pages in under 30 seconds
-and the `dist` folder stays well under 50 MB, whatever the feed size.
+With the default limits the site builds ~300 static pages in about 20 seconds
+and the `dist` folder stays around 15 MiB (396 files in the sample dataset), far
+below Cloudflare Pages' 20,000-file and 25 MiB per-file limits. Stores with a
+single offer do not get their own page: they are consolidated into the category
+listings and the quick view, which avoids thin pages and keeps the build light.
+The current totals are printed by `npm run audit`.
 
 It then reads the joined programmes feed
 (`GET /publishers/{publisherId}/programmes`) to pick up each advertiser's
@@ -114,9 +126,9 @@ Each record contains:
 }
 ```
 
-The gallery and quick view render deterministic pastel brand blocks from
+The quick view renders a deterministic pastel brand block from
 `brandTone(slug)` instead of per-offer cover images, so no image assets are
-generated per offer and the cards stay dense with zero image requests.
+generated per offer and the offer list stays dense with zero image requests.
 
 ### Credentials and demo mode
 
@@ -143,10 +155,10 @@ AWIN_API_TOKEN=your-awin-api-token
 
 | Route | Content |
 | --- | --- |
-| `/` | Featured banner, live-search deals grid, categories and stores |
-| `/store/[slug]/` | All offers from one store, quick view per offer |
+| `/` | Region-aware featured banner, live-search compact deals list, categories and stores |
+| `/store/[slug]/` | All offers from one store (stores with at least `minItemsForCollection` offers), quick view per offer |
 | `/category/[slug]/` | All offers in one category, quick view per offer |
-| `/stores/` | Store directory |
+| `/stores/` | Store directory grouped by country / region |
 | `/categories/` | Category directory |
 | `/about/` | About, data sources and disclosure |
 | `/sitemap.xml` | Sitemap index (plus `/sitemap-0.xml`) |
@@ -179,6 +191,7 @@ npm install
 npm run fetch:data   # sync offers from Awin
 npm run dev          # local dev server
 npm run build        # static build to dist/
+npm run audit        # dist size, canonicals, metadata, JSON-LD, links and sitemap
 npm run preview      # preview the built site
 npx tsc --noEmit     # type check
 ```
@@ -203,15 +216,18 @@ Add the two secrets under **Settings → Secrets and variables → Actions**.
 │   ├── favicon.svg
 │   └── og-default.svg / og-default.jpg
 ├── scripts/
-│   └── fetch-data.mjs             # Awin extractor with MAX_OFFERS caps
+│   ├── audit-build.mjs           # dist size, canonical/metadata/link/sitemap audit
+│   └── fetch-data.mjs            # Awin extractor with MAX_OFFERS caps
 ├── src/
 │   ├── components/
 │   │   ├── gallery/
 │   │   │   ├── CopyCode.tsx
+│   │   │   ├── FeaturedDeal.tsx
 │   │   │   ├── FilterSelect.tsx
 │   │   │   ├── Gallery.tsx
 │   │   │   ├── OfferCard.tsx
 │   │   │   ├── QuickView.tsx
+│   │   │   ├── SaveDeal.tsx
 │   │   │   └── icons.tsx
 │   │   ├── Breadcrumbs.astro
 │   │   ├── CategoryBar.astro
@@ -235,9 +251,12 @@ Add the two secrets under **Settings → Secrets and variables → Actions**.
 │   │   ├── gallery-index.ts
 │   │   ├── logos.ts
 │   │   ├── offers.ts
+│   │   ├── region.ts
+│   │   ├── saved-deals.ts
 │   │   ├── seo.ts
 │   │   ├── share.ts
-│   │   └── slug.ts
+│   │   ├── slug.ts
+│   │   └── titles.ts
 │   ├── pages/
 │   │   ├── categories/index.astro
 │   │   ├── category/[slug].astro

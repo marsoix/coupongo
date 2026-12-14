@@ -16,7 +16,9 @@ export interface TagDefinition {
  * Set the SITE_URL environment variable on Cloudflare Pages (or edit the
  * fallback in astro.config.mjs) and everything else follows.
  */
-const siteUrl = (import.meta.env.SITE || 'https://coupongo.online').replace(/\/$/, '');
+const siteUrl = (import.meta.env.SITE || 'https://coupongo.online')
+  .replace(/^http:\/\//i, 'https://')
+  .replace(/\/+$/, '');
 
 /** Single source of truth for the site's identity, navigation and interface copy. */
 export const SITE = {
@@ -82,10 +84,20 @@ export const SITE = {
     filterExpiry: 'Expiry',
     filterStore: 'Store',
     filterOfferType: 'Offer type',
+    filterRegion: 'Country / Region',
     allCategories: 'All categories',
     allExpiries: 'All expiry',
     allStores: 'All stores',
     allOfferTypes: 'All offers',
+    allRegions: 'All regions',
+    regionLabel: 'Region',
+    savedDeals: 'Saved deals',
+    saveDeal: 'Save deal',
+    savedDeal: 'Saved',
+    remove: 'Remove',
+    noSavedDeals: 'No saved deals yet. Tap the bookmark on any offer.',
+    clearSaved: 'Clear all',
+    countryLabel: 'Country / Region',
     activeFilters: 'Active',
     clearFilters: 'Clear filters',
     works: 'offers',
@@ -95,7 +107,7 @@ export const SITE = {
     noResultsTitle: 'No deals match those filters',
     noResultsBody: 'Try a broader search or clear the filters to see every deal.',
     quickView: 'Quick view',
-    copyCode: 'Get code',
+    copyCode: 'Copy code',
     copied: 'Copied!',
     getDeal: 'Get deal',
     verifiedCode: 'Verified code',

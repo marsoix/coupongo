@@ -3,6 +3,7 @@ import { ERA_BLURBS, OFFER_TYPE_ORDER, TAGS, type TagDefinition } from '../confi
 import type { OfferRecord } from '../types/offer';
 import { formatYearRange } from './format';
 import { eraSortValue } from './era';
+import { itemRegion, regionSortValue } from './region';
 
 export { eraSortValue } from './era';
 
@@ -52,6 +53,17 @@ export function getProvidersInUse(): string[] {
   return [...new Set(offers.map((item) => item.provider))].sort((a, b) => a.localeCompare(b));
 }
 
+export function offerRegion(item: OfferRecord): string {
+  return itemRegion(item.store, item.title, item.description);
+}
+
+/** Region codes present in the archive, in the site's display order. */
+export function getRegionsInUse(): string[] {
+  return [...new Set(offers.map(offerRegion))].sort(
+    (a, b) => regionSortValue(a) - regionSortValue(b) || a.localeCompare(b),
+  );
+}
+
 export function getArchiveStats() {
   const years = offers.map((item) => item.year);
   return {
@@ -60,6 +72,7 @@ export function getArchiveStats() {
     eras: getErasInUse().length,
     categories: getTagsInUse().length,
     providers: getProvidersInUse().length,
+    regions: getRegionsInUse().length,
     expiringSoon: offers.filter((item) => item.era === 'Expiring soon').length,
     yearRange: formatYearRange(years),
   };

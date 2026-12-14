@@ -1,6 +1,7 @@
 import { SITE, TAGS, type TagDefinition } from '../config/site';
 import { formatYearRange, truncate } from './format';
 import { eraBlurb, getErasInUse, getTagsInUse, offers } from './offers';
+import { itemRegion, regionInfo, regionSortValue, storeRegion, type RegionInfo } from './region';
 import { slugify } from './slug';
 import type { OfferRecord } from '../types/offer';
 
@@ -20,6 +21,10 @@ export interface CollectionSummary {
   categoryCount: number;
   tag?: TagDefinition;
   store?: string;
+  /** Store market, when the advertiser is tied to one country. */
+  region?: RegionInfo;
+  /** Region codes represented in the collection, most common first. */
+  regions: string[];
 }
 
 let cachedStores: CollectionSummary[] | null = null;
@@ -34,6 +39,20 @@ function statsSentence(items: OfferRecord[]): string {
   } across ${categories} ${categories === 1 ? 'category' : 'categories'}.`;
 }
 
+/** Region codes in a collection, most common first (Global excluded). */
+function topRegions(items: OfferRecord[], limit = 4): string[] {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const code = itemRegion(item.store, item.title, item.description);
+    if (code === 'Global') continue;
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || regionSortValue(a[0]) - regionSortValue(b[0]))
+    .slice(0, limit)
+    .map(([code]) => code);
+}
+
 function makeCollection(input: {
   slug: string;
   kind: CollectionKind;
@@ -43,15 +62,32 @@ function makeCollection(input: {
   items: OfferRecord[];
   tag?: TagDefinition;
   store?: string;
+  region?: RegionInfo;
 }): CollectionSummary {
-  const intro = `${input.description} ${statsSentence(input.items)}`;
+  const region = input.region;
+  const regional = region && region.code !== 'Global';
+  const regionName = regional ? region.name : '';
+  const money = regional && region.currency ? `${region.currency} ${region.currencySymbol}`.trim() : '';
+  const regions = topRegions(input.items);
+  const intro = `${input.description}${
+    regional ? ` Offers for ${regionName}${money ? ` (${money})` : ''}.` : ''
+  } ${statsSentence(input.items)}`;
+
+  const seoLead = `${input.title}${regional ? ` (${regionName})` : ''} coupons and promo codes`;
+  const seoRegion = regional
+    ? ` For ${regionName}${money ? ` (${money})` : ''}.`
+    : regions.length > 1
+      ? ` Popular in ${regions.slice(0, 3).map((code) => regionInfo(code).name).join(', ')}.`
+      : '';
+
   return {
     ...input,
     intro,
-    metaDescription: truncate(intro, 158),
+    metaDescription: truncate(`${seoLead}: ${input.description}${seoRegion}`, 158),
     yearRange: formatYearRange(input.items.map((item) => item.year)),
     storeCount: new Set(input.items.map((item) => item.store)).size,
     categoryCount: new Set(input.items.flatMap((item) => item.tags)).size,
+    regions,
   };
 }
 
@@ -67,7 +103,7 @@ export function getStoreCollections(): CollectionSummary[] {
   }
 
   cachedStores = [...groups.entries()]
-    .filter(([, group]) => group.items.length >= SITE.minItemsForCollection || group.items.length === 1)
+    .filter(([, group]) => group.items.length >= SITE.minItemsForCollection)
     .map(([slug, group]) =>
       makeCollection({
         slug,
@@ -77,6 +113,7 @@ export function getStoreCollections(): CollectionSummary[] {
         description: `Current promo codes, vouchers and deals from ${group.store}.`,
         items: group.items,
         store: group.store,
+        region: storeRegion(group.store),
       }),
     )
     .sort((a, b) => b.items.length - a.items.length || a.title.localeCompare(b.title));
@@ -112,6 +149,16 @@ export function getCollection(kind: CollectionKind, slug: string): CollectionSum
   );
 }
 
+let cachedStoreSlugs: Set<string> | null = null;
+
+/** Whether a store has a generated page (thin single-offer stores do not). */
+export function hasStorePage(slug: string): boolean {
+  if (!cachedStoreSlugs) {
+    cachedStoreSlugs = new Set(getStoreCollections().map((collection) => collection.slug));
+  }
+  return cachedStoreSlugs.has(slug);
+}
+
 /** Other stores sharing the most categories with this one. */
 export function getRelatedStores(collection: CollectionSummary, limit = 4): CollectionSummary[] {
   const categories = new Set(collection.items.flatMap((item) => item.tags));
@@ -138,6 +185,24 @@ export function getRelatedCategories(collection: CollectionSummary, limit = 4): 
     .sort((a, b) => b.shared - a.shared || a.candidate.title.localeCompare(b.candidate.title))
     .slice(0, limit)
     .map(({ candidate }) => candidate);
+}
+
+/** Categories represented by a store, for internal linking on store pages. */
+export function getStoreCategories(collection: CollectionSummary, limit = 8): CollectionSummary[] {
+  const names = new Set(collection.items.flatMap((item) => item.tags));
+  return getCategoryCollections()
+    .filter((candidate) => names.has(candidate.title))
+    .sort((a, b) => b.items.length - a.items.length)
+    .slice(0, limit);
+}
+
+/** Stores with the most offers in a category, for internal linking on category pages. */
+export function getCategoryStores(collection: CollectionSummary, limit = 8): CollectionSummary[] {
+  const slugs = new Set(collection.items.map((item) => item.storeSlug));
+  return getStoreCollections()
+    .filter((candidate) => slugs.has(candidate.slug))
+    .sort((a, b) => b.items.length - a.items.length || a.title.localeCompare(b.title))
+    .slice(0, limit);
 }
 
 /** Used by the collection page to pick the right related block. */

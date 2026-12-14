@@ -7,7 +7,9 @@ import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 
 // Keep this URL in sync with `url` in src/config/site.ts, or set SITE_URL.
-const siteUrl = process.env.SITE_URL || 'https://coupongo.online';
+const siteUrl = (process.env.SITE_URL || 'https://coupongo.online')
+  .replace(/^http:\/\//i, 'https://')
+  .replace(/\/+$/, '');
 
 // @astrojs/sitemap writes sitemap-index.xml + sitemap-0.xml.
 // Mirror the index as /sitemap.xml so the conventional URL also works.

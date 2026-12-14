@@ -1,7 +1,10 @@
 ---
 import { SITE } from '../config/site';
+import { getRegionsInUse } from '../lib/offers';
+import { regionInfo } from '../lib/region';
 
 const pathname = Astro.url.pathname;
+const regions = getRegionsInUse();
 
 function isActive(href: string): boolean {
   if (href === '/') return pathname === '/' || pathname.startsWith('/coupon');
@@ -13,7 +16,7 @@ function isActive(href: string): boolean {
 
 <header class="z-40 border-b border-line bg-paper/95 backdrop-blur-md md:sticky md:top-0">
   <div class="mx-auto max-w-[1440px] px-4 sm:px-6">
-    <div class="flex flex-wrap items-center gap-3 py-3 md:h-16 md:flex-nowrap md:gap-5 md:py-0">
+    <div class="flex flex-wrap items-center gap-3 py-3 md:h-16 md:flex-nowrap md:gap-4 md:py-0">
       <a href="/" class="flex shrink-0 items-center gap-2.5" aria-label="CouponGo home">
         <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-ink">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -74,10 +77,54 @@ function isActive(href: string): boolean {
         }
       </nav>
 
+      <label class="region-quick order-2 md:order-4" title={SITE.ui.countryLabel}>
+        <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z" />
+        </svg>
+        <span class="sr-only">{SITE.ui.countryLabel}</span>
+        <select id="region-quick" class="region-quick-select">
+          <option value="">{SITE.ui.allRegions}</option>
+          {regions.map((code) => <option value={code}>{regionInfo(code).name}</option>)}
+        </select>
+      </label>
+
+      <div class="relative order-2 md:order-5">
+        <button
+          id="saved-toggle"
+          type="button"
+          class="saved-toggle"
+          aria-expanded="false"
+          aria-controls="saved-panel"
+          title={SITE.ui.savedDeals}
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M6 4h12v17l-6-4.2L6 21V4Z" stroke-linejoin="round" />
+          </svg>
+          <span class="hidden sm:inline">{SITE.ui.savedDeals}</span>
+          <span id="saved-count" class="saved-count">0</span>
+        </button>
+        <div
+          id="saved-panel"
+          class="saved-panel hidden"
+          data-empty={SITE.ui.noSavedDeals}
+          data-remove={SITE.ui.remove}
+          data-clear={SITE.ui.clearSaved}
+        >
+          <div class="flex items-center justify-between gap-3 border-b border-line px-3 py-2.5">
+            <p class="eyebrow">{SITE.ui.savedDeals}</p>
+            <button id="saved-clear" type="button" class="text-[11px] font-bold text-accent-text hover:underline">
+              {SITE.ui.clearSaved}
+            </button>
+          </div>
+          <ul id="saved-list" class="max-h-80 overflow-y-auto p-1.5"></ul>
+        </div>
+      </div>
+
       <button
         id="theme-toggle"
         type="button"
-        class="order-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors hover:border-accent hover:text-accent-text md:order-4"
+        class="order-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line text-muted transition-colors hover:border-accent hover:text-accent-text md:order-6"
         aria-label="Toggle dark mode"
         title="Toggle dark mode"
       >
@@ -113,7 +160,191 @@ function isActive(href: string): boolean {
   </div>
 </header>
 
-<script is:inline>
+<script>
+  (() => {
+    const REGION_KEY = 'cg-region';
+    const regionSelect = document.getElementById('region-quick');
+
+    if (regionSelect) {
+      const localeDefaults = {
+        es: 'ES', de: 'DE', fr: 'FR', it: 'IT', nl: 'NL', pt: 'PT', pl: 'PL', da: 'DK',
+        sv: 'SE', fi: 'FI', no: 'NO', cs: 'CZ', hu: 'HU', ro: 'RO', el: 'GR', bg: 'BG',
+        hr: 'HR', sk: 'SK', sl: 'SI', lt: 'LT', lv: 'LV', et: 'EE',
+      };
+      const countryAliases = {
+        US: 'US', GB: 'UK', UK: 'UK', ES: 'ES', DE: 'DE', FR: 'FR', IT: 'IT', NL: 'NL',
+        BE: 'BE', AT: 'AT', CH: 'CH', PT: 'PT', IE: 'IE', PL: 'PL', SE: 'SE', DK: 'DK',
+        FI: 'FI', NO: 'NO', BR: 'BR', CA: 'CA', AU: 'AU', MX: 'MX', AR: 'AR', AE: 'AE',
+        GR: 'GR', HU: 'HU', RO: 'RO', SK: 'SK', CZ: 'CZ', BG: 'BG', LT: 'LT', LV: 'LV',
+        EE: 'EE', SI: 'SI', HR: 'HR',
+      };
+      const timezones = [
+        ['Europe/Madrid', 'ES'], ['Europe/Berlin', 'DE'], ['Europe/Vienna', 'AT'],
+        ['Europe/Paris', 'FR'], ['Europe/Rome', 'IT'], ['Europe/Amsterdam', 'NL'],
+        ['Europe/Brussels', 'BE'], ['Europe/Lisbon', 'PT'], ['Europe/Dublin', 'IE'],
+        ['Europe/London', 'UK'], ['Europe/Zurich', 'CH'], ['Europe/Warsaw', 'PL'],
+        ['Europe/Stockholm', 'SE'], ['Europe/Copenhagen', 'DK'], ['Europe/Helsinki', 'FI'],
+        ['Europe/Oslo', 'NO'], ['Europe/Prague', 'CZ'], ['Europe/Budapest', 'HU'],
+        ['Europe/Bucharest', 'RO'], ['Europe/Sofia', 'BG'], ['Europe/Athens', 'GR'],
+        ['America/New_York', 'US'], ['America/Chicago', 'US'], ['America/Denver', 'US'],
+        ['America/Los_Angeles', 'US'], ['America/Toronto', 'CA'], ['America/Vancouver', 'CA'],
+        ['America/Sao_Paulo', 'BR'], ['America/Mexico_City', 'MX'], ['America/Argentina', 'AR'],
+        ['Asia/Dubai', 'AE'], ['Australia/', 'AU'],
+      ];
+      const detectRegion = () => {
+        const languages = navigator.languages && navigator.languages.length
+          ? navigator.languages
+          : [navigator.language || ''];
+        for (const locale of languages) {
+          const parts = String(locale).replace('_', '-').split('-');
+          const country = countryAliases[(parts[1] || '').toUpperCase()];
+          if (country) return country;
+          const fallback = localeDefaults[(parts[0] || '').toLowerCase()];
+          if (fallback) return fallback;
+        }
+        try {
+          const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+          const match = timezones.find(([prefix]) => zone.startsWith(prefix));
+          if (match) return match[1];
+        } catch (error) {
+          /* no-op */
+        }
+        return '';
+      };
+
+      let stored = null;
+      try {
+        stored = localStorage.getItem(REGION_KEY);
+      } catch (error) {
+        /* no-op */
+      }
+      regionSelect.value = stored !== null ? stored : detectRegion();
+
+      regionSelect.addEventListener('change', () => {
+        try {
+          localStorage.setItem(REGION_KEY, regionSelect.value);
+        } catch (error) {
+          /* no-op */
+        }
+        window.dispatchEvent(new CustomEvent('cg:region', { detail: regionSelect.value }));
+      });
+
+      window.addEventListener('cg:region', (event) => {
+        if (regionSelect.value !== event.detail) regionSelect.value = event.detail;
+      });
+    }
+
+    const SAVED_KEY = 'cg-saved';
+    const savedToggle = document.getElementById('saved-toggle');
+    const savedPanel = document.getElementById('saved-panel');
+    const savedList = document.getElementById('saved-list');
+    const savedCount = document.getElementById('saved-count');
+    const savedClear = document.getElementById('saved-clear');
+
+    if (savedToggle && savedPanel && savedList && savedCount) {
+      const readSaved = () => {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (error) {
+          return [];
+        }
+      };
+
+      const setOpen = (open) => {
+        savedPanel.classList.toggle('hidden', !open);
+        savedToggle.setAttribute('aria-expanded', String(open));
+      };
+
+      const renderSaved = () => {
+        const items = readSaved();
+        savedCount.textContent = items.length > 99 ? '99+' : String(items.length);
+        savedCount.classList.toggle('is-empty', items.length === 0);
+        savedList.replaceChildren();
+        if (savedClear) savedClear.hidden = items.length === 0;
+
+        if (items.length === 0) {
+          const empty = document.createElement('li');
+          empty.className = 'saved-empty';
+          empty.textContent = savedPanel.dataset.empty || '';
+          savedList.append(empty);
+          return;
+        }
+
+        for (const item of items) {
+          const row = document.createElement('li');
+          row.className = 'saved-item-row';
+
+          const link = document.createElement('a');
+          link.className = 'saved-item';
+          link.href = item.storeHref || '/?store=' + encodeURIComponent(item.store || '');
+          const title = document.createElement('span');
+          title.className = 'saved-item-title';
+          title.textContent = item.title;
+          const meta = document.createElement('span');
+          meta.className = 'saved-item-meta';
+          meta.textContent = [item.store, item.region].filter(Boolean).join(' · ');
+          link.append(title, meta);
+
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'saved-remove';
+          remove.dataset.id = item.id;
+          remove.textContent = savedPanel.dataset.remove || 'Remove';
+
+          row.append(link, remove);
+          savedList.append(row);
+        }
+      };
+
+      savedToggle.addEventListener('click', () => {
+        setOpen(savedPanel.classList.contains('hidden'));
+      });
+
+      savedPanel.addEventListener('click', (event) => {
+        const target = event.target;
+        if (!(target instanceof HTMLElement)) return;
+        const remove = target.closest('.saved-remove');
+        if (remove) {
+          const id = remove.dataset.id;
+          const next = readSaved().filter((item) => item.id !== id);
+          try {
+            localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+          } catch (error) {
+            /* no-op */
+          }
+          window.dispatchEvent(new CustomEvent('cg:saved-change', { detail: next }));
+        }
+      });
+
+      savedClear?.addEventListener('click', () => {
+        try {
+          localStorage.setItem(SAVED_KEY, '[]');
+        } catch (error) {
+          /* no-op */
+        }
+        window.dispatchEvent(new CustomEvent('cg:saved-change', { detail: [] }));
+      });
+
+      window.addEventListener('cg:saved-change', renderSaved);
+
+      document.addEventListener('click', (event) => {
+        if (!(event.target instanceof Node)) return;
+        if (!savedPanel.classList.contains('hidden') && !savedPanel.contains(event.target) && !savedToggle.contains(event.target)) {
+          setOpen(false);
+        }
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') setOpen(false);
+      });
+
+      renderSaved();
+    }
+  })();
+</script>
+
+<script>
   (() => {
     const toggle = document.getElementById('theme-toggle');
     if (toggle) {
@@ -122,7 +353,7 @@ function isActive(href: string): boolean {
         toggle.setAttribute('aria-pressed', String(isDark));
         try {
           localStorage.setItem('cg-theme', isDark ? 'dark' : 'light');
-        } catch {
+        } catch (error) {
           /* no-op */
         }
       });

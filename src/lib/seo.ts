@@ -1,18 +1,40 @@
-import { SITE } from '../config/site';
+import { SITE, TAGS } from '../config/site';
 import type { OfferRecord } from '../types/offer';
-import type { CollectionSummary } from './collections';
+import { hasStorePage, type CollectionSummary } from './collections';
 import { categoryPath, storePath, truncate } from './format';
+import { itemRegion, regionInfo } from './region';
+import { cleanOfferTitle } from './titles';
 
+/** Absolute URL with the canonical HTTPS origin. */
 export function absoluteUrl(pathOrUrl: string): string {
   try {
-    return new URL(pathOrUrl, SITE.url).toString();
+    const url = new URL(pathOrUrl, SITE.url);
+    url.protocol = 'https:';
+    url.hash = '';
+    return url.toString();
   } catch {
     return pathOrUrl;
   }
 }
 
+/**
+ * Canonical URL for a route: HTTPS, absolute, no query string or fragment and
+ * with the trailing slash the site actually serves.
+ */
+export function canonicalUrl(pathOrUrl: string): string {
+  const url = new URL(pathOrUrl, SITE.url);
+  url.protocol = 'https:';
+  url.search = '';
+  url.hash = '';
+  if (!url.pathname.endsWith('/') && !/\.[a-z0-9]+$/i.test(url.pathname)) {
+    url.pathname = `${url.pathname}/`;
+  }
+  return url.toString();
+}
+
 export function pageTitle(title?: string): string {
-  if (!title || title === SITE.name) return SITE.name;
+  if (!title) return SITE.name;
+  if (title === SITE.name || title.includes(SITE.name)) return title;
   return `${title} · ${SITE.name}`;
 }
 
@@ -30,13 +52,23 @@ export function safeJsonLd(value: unknown): string {
   return JSON.stringify(value).replaceAll('<', '\\u003c');
 }
 
+function websiteRef() {
+  return {
+    '@type': 'WebSite',
+    '@id': `${SITE.url}/#website`,
+    name: SITE.name,
+    url: `${SITE.url}/`,
+  };
+}
+
 export function websiteJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
+    '@id': `${SITE.url}/#website`,
     name: SITE.name,
     alternateName: SITE.shortName,
-    url: SITE.url,
+    url: `${SITE.url}/`,
     description: SITE.description,
     inLanguage: 'en',
     potentialAction: {
@@ -54,71 +86,115 @@ export function organizationJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
+    '@id': `${SITE.url}/#organization`,
     name: SITE.name,
-    url: SITE.url,
+    url: `${SITE.url}/`,
     logo: absoluteUrl('/favicon.svg'),
     description: SITE.description,
   };
 }
 
+/** Store page when it exists, otherwise the category page that lists the offer. */
+function offerLandingUrl(item: OfferRecord): string {
+  if (hasStorePage(item.storeSlug)) return absoluteUrl(storePath(item.storeSlug));
+  const tag = TAGS.find((candidate) => candidate.name === item.tags[0]);
+  return tag ? absoluteUrl(categoryPath(tag.slug)) : `${SITE.url}/`;
+}
+
+function itemOfferJsonLd(item: OfferRecord, position: number) {
+  const region = regionInfo(itemRegion(item.store, item.title, item.description));
+
+  return {
+    '@type': 'ListItem',
+    position,
+    item: {
+      '@type': 'Offer',
+      name: cleanOfferTitle(item.title, item.description, item.store),
+      url: offerLandingUrl(item),
+      priceCurrency: region.currency || 'USD',
+      price: '0',
+      availability: 'https://schema.org/InStock',
+      validThrough: item.endDate ?? undefined,
+      category: item.tags[0],
+      seller: { '@type': 'Organization', name: item.store },
+    },
+  };
+}
+
+/** ItemList of offers for home and category/store listing pages. */
+export function offersItemListJsonLd(items: OfferRecord[], canonical: string, limit = 6) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    '@id': `${canonical}#offers`,
+    name: `${SITE.name} offers`,
+    url: canonical,
+    numberOfItems: items.length,
+    itemListElement: items.slice(0, limit).map((item, index) => itemOfferJsonLd(item, index + 1)),
+  };
+}
+
 export function offerJsonLd(item: OfferRecord, canonical: string) {
+  const region = regionInfo(itemRegion(item.store, item.title, item.description));
   return {
     '@context': 'https://schema.org',
     '@type': 'Offer',
     '@id': `${canonical}#offer`,
-    name: item.title,
+    name: cleanOfferTitle(item.title, item.description, item.store),
     description: item.description,
     url: canonical,
     availability: 'https://schema.org/InStock',
     validThrough: item.endDate ?? undefined,
-    priceCurrency: 'USD',
+    priceCurrency: region.currency || 'USD',
     price: '0',
     category: item.tags[0],
     identifier: item.officialId,
     seller: {
       '@type': 'Organization',
       name: item.store,
-      url: absoluteUrl(storePath(item.storeSlug)),
+      url: offerLandingUrl(item),
     },
     offeredBy: {
       '@type': 'Organization',
       name: SITE.name,
-      url: SITE.url,
+      url: `${SITE.url}/`,
     },
     sameAs: item.sourceUrl,
-    isPartOf: {
-      '@type': 'WebSite',
-      name: SITE.name,
-      url: SITE.url,
-    },
+    isPartOf: websiteRef(),
   };
 }
 
 export function collectionJsonLd(collection: CollectionSummary, canonical: string) {
+  const region = collection.region && collection.region.code !== 'Global' ? collection.region : null;
   return {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
     '@id': `${canonical}#collection`,
-    name: `${collection.title} Coupons`,
+    name: `${collection.title} Coupons${region ? ` · ${region.name}` : ''}`,
     description: collection.metaDescription,
     url: canonical,
-    isPartOf: {
-      '@type': 'WebSite',
-      name: SITE.name,
-      url: SITE.url,
-    },
+    inLanguage: 'en',
+    isPartOf: websiteRef(),
     about: collection.tag
       ? { '@type': 'Thing', name: collection.tag.name, description: collection.tag.description }
-      : { '@type': 'Organization', name: collection.store },
+      : {
+          '@type': 'Organization',
+          name: collection.store,
+          ...(region
+            ? {
+                address: {
+                  '@type': 'PostalAddress',
+                  addressCountry: region.code === 'UK' ? 'GB' : region.code,
+                },
+              }
+            : {}),
+        },
     mainEntity: {
       '@type': 'ItemList',
       numberOfItems: collection.items.length,
-      itemListElement: collection.items.slice(0, 24).map((item, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        url: absoluteUrl(storePath(item.storeSlug)),
-        name: item.title,
-      })),
+      itemListElement: collection.items
+        .slice(0, 6)
+        .map((item, index) => itemOfferJsonLd(item, index + 1)),
     },
   };
 }
@@ -144,7 +220,7 @@ export function storesIndexJsonLd(canonical: string) {
     name: 'Stores',
     description: 'Browse every store with coupons and deals in the CouponGo archive.',
     url: canonical,
-    isPartOf: { '@type': 'WebSite', name: SITE.name, url: SITE.url },
+    isPartOf: websiteRef(),
   };
 }
 
@@ -156,7 +232,7 @@ export function categoriesIndexJsonLd(canonical: string) {
     name: 'Categories',
     description: 'Browse every coupon category in the CouponGo archive.',
     url: canonical,
-    isPartOf: { '@type': 'WebSite', name: SITE.name, url: SITE.url },
+    isPartOf: websiteRef(),
   };
 }
 
@@ -168,7 +244,7 @@ export function aboutJsonLd(canonical: string) {
     name: `About · ${SITE.name}`,
     description: SITE.description,
     url: canonical,
-    isPartOf: { '@type': 'WebSite', name: SITE.name, url: SITE.url },
+    isPartOf: websiteRef(),
   };
 }
 

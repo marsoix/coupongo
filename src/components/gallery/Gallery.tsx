@@ -7,6 +7,12 @@ import {
   hasActiveFilters,
   type OfferFilters,
 } from '../../lib/filter-offers';
+import { detectBrowserRegion, regionInfo } from '../../lib/region';
+import {
+  REGION_EVENT,
+  persistRegion,
+  readStoredRegion,
+} from '../../lib/saved-deals';
 import FilterSelect from './FilterSelect';
 import OfferCard from './OfferCard';
 import QuickView from './QuickView';
@@ -20,8 +26,12 @@ interface Props {
   /** JSON shards with the remaining compact records, loaded after hydration. */
   indexShards?: string[];
   ui: GalleryUi;
-  siteUrl: string;
   itemsPerPage?: number;
+  /**
+   * Region applied on first render instead of the stored/detected one.
+   * Store pages use the store's own market so its offers are never hidden.
+   */
+  initialRegion?: string;
 }
 
 function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
@@ -38,8 +48,8 @@ export default function Gallery({
   total,
   indexShards = [],
   ui,
-  siteUrl,
   itemsPerPage = 24,
+  initialRegion,
 }: Props) {
   const [items, setItems] = useState<GalleryItem[]>(initialItems);
   const [indexStatus, setIndexStatus] = useState<'loading' | 'ready'>(
@@ -83,7 +93,7 @@ export default function Gallery({
     };
   }, [shardKey]);
 
-  const options = useMemo(() => getFilterOptions(items), [items]);
+  const options = useMemo(() => getFilterOptions(items, filters.region), [items, filters.region]);
 
   const filtered = useMemo(
     () =>
@@ -91,10 +101,20 @@ export default function Gallery({
         ...filters,
         query: deferredQuery,
       }),
-    [items, deferredQuery, filters.tag, filters.era, filters.store, filters.offerType],
+    [
+      items,
+      deferredQuery,
+      filters.tag,
+      filters.era,
+      filters.store,
+      filters.offerType,
+      filters.region,
+    ],
   );
 
-  // Deep links such as /?q=shoes or /?store=Amazon populate the controls.
+  // Deep links such as /?q=shoes, /?store=Amazon or /?region=ES populate the
+  // controls. Without an explicit region, reuse the stored choice or detect it
+  // from the browser language/timezone on the first visit.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const next: Partial<OfferFilters> = {};
@@ -104,6 +124,26 @@ export default function Gallery({
       const value = params.get(key);
       if (value) next[key] = value;
     }
+
+    const urlRegion = params.get('region');
+    const storeParam = params.get('store');
+    let initialRegionValue: string | undefined;
+    if (urlRegion) {
+      initialRegionValue = urlRegion;
+      persistRegion(urlRegion);
+    } else if (initialRegion !== undefined) {
+      initialRegionValue = initialRegion;
+      if (initialRegion) {
+        window.dispatchEvent(new CustomEvent<string>(REGION_EVENT, { detail: initialRegion }));
+      }
+    } else if (!storeParam) {
+      // A store deep link should show that store even when it belongs to a
+      // different market than the visitor's stored region.
+      const storedRegion = readStoredRegion();
+      initialRegionValue = storedRegion !== null ? storedRegion : detectBrowserRegion();
+    }
+    if (initialRegionValue) next.region = initialRegionValue;
+
     // If the visitor typed before this island hydrated, pick up the header value.
     if (next.query === undefined) {
       const headerInput = document.getElementById('site-search-input') as HTMLInputElement | null;
@@ -127,21 +167,54 @@ export default function Gallery({
     return () => window.removeEventListener('cg:search', onSearch);
   }, []);
 
+  // Region changes made in the header (or by another island) reach the gallery.
+  useEffect(() => {
+    const onRegion = (event: Event) => {
+      const region = (event as CustomEvent<string>).detail ?? '';
+      setFilters((previous) =>
+        previous.region === region ? previous : { ...previous, region, store: '' },
+      );
+    };
+    window.addEventListener(REGION_EVENT, onRegion);
+    return () => window.removeEventListener(REGION_EVENT, onRegion);
+  }, []);
+
   // A new filter always starts from the first page of results.
   useEffect(() => {
     setVisibleCount(itemsPerPage);
-  }, [deferredQuery, filters.tag, filters.era, filters.store, filters.offerType, itemsPerPage]);
+  }, [
+    deferredQuery,
+    filters.tag,
+    filters.era,
+    filters.store,
+    filters.offerType,
+    filters.region,
+    itemsPerPage,
+  ]);
 
   function updateFilter(key: keyof OfferFilters, value: string) {
-    setFilters((previous) => ({ ...previous, [key]: value }));
+    setFilters((previous) => ({
+      ...previous,
+      [key]: value,
+      ...(key === 'region' ? { store: '' } : {}),
+    }));
     if (key === 'query') {
       window.dispatchEvent(new CustomEvent<string>('cg:query', { detail: value }));
+    }
+    if (key === 'region') {
+      persistRegion(value);
     }
   }
 
   function clearFilters() {
-    setFilters(EMPTY_FILTERS);
+    const hadRegion = Boolean(filters.region);
+    setFilters({ ...EMPTY_FILTERS });
     window.dispatchEvent(new CustomEvent<string>('cg:query', { detail: '' }));
+    if (hadRegion) {
+      persistRegion('');
+    } else {
+      window.dispatchEvent(new CustomEvent<string>(REGION_EVENT, { detail: '' }));
+    }
   }
 
   const indexPending = indexStatus === 'loading';
@@ -154,6 +227,7 @@ export default function Gallery({
 
   const chips: Array<{ key: keyof OfferFilters; label: string }> = [];
   if (filters.query) chips.push({ key: 'query', label: `“${filters.query}”` });
+  if (filters.region) chips.push({ key: 'region', label: regionInfo(filters.region).name });
   if (filters.tag) chips.push({ key: 'tag', label: filters.tag });
   if (filters.era) chips.push({ key: 'era', label: filters.era });
   if (filters.store) chips.push({ key: 'store', label: filters.store });
@@ -161,8 +235,20 @@ export default function Gallery({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 border-y border-line py-3" role="group" aria-label={ui.filtersLabel}>
+      <div
+        className="flex flex-wrap items-center gap-2 border-y border-line py-3"
+        role="group"
+        aria-label={ui.filtersLabel}
+      >
         <span className="eyebrow mr-1">{ui.filtersLabel}</span>
+        <FilterSelect
+          label={ui.filterRegion}
+          value={filters.region}
+          allLabel={ui.allRegions}
+          options={options.regions}
+          onChange={(value) => updateFilter('region', value)}
+          formatOption={(option) => `${regionInfo(option.value).name} (${option.count})`}
+        />
         <FilterSelect
           label={ui.filterCategory}
           value={filters.tag}
@@ -233,9 +319,9 @@ export default function Gallery({
         </div>
       ) : (
         <>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-4 flex flex-col gap-2">
             {visibleItems.map((item) => (
-              <OfferCard key={item.id} item={item} ui={ui} siteUrl={siteUrl} onQuickView={setActiveItem} />
+              <OfferCard key={item.id} item={item} ui={ui} onQuickView={setActiveItem} />
             ))}
           </div>
 
@@ -244,7 +330,11 @@ export default function Gallery({
               <p className="text-xs font-semibold text-muted">
                 {Math.min(visibleCount, filtered.length)} {ui.of} {filtered.length}
               </p>
-              <button type="button" className="btn btn-primary" onClick={() => setVisibleCount((count) => count + itemsPerPage)}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setVisibleCount((count) => count + itemsPerPage)}
+              >
                 {ui.loadMore}
               </button>
             </div>
@@ -253,7 +343,7 @@ export default function Gallery({
       )}
 
       {activeItem && (
-        <QuickView item={activeItem} ui={ui} siteUrl={siteUrl} onClose={() => setActiveItem(null)} />
+        <QuickView item={activeItem} ui={ui} onClose={() => setActiveItem(null)} />
       )}
     </div>
   );

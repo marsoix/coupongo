@@ -7,10 +7,18 @@ interface Props {
   ui: GalleryUi;
   className?: string;
   showIcon?: boolean;
+  /** Optional shop URL opened in a new tab after the code is copied. */
+  openUrl?: string;
 }
 
 /** One-click promo-code copy with an accessible "Copied" confirmation. */
-export default function CopyCodeButton({ code, ui, className = 'btn', showIcon = true }: Props) {
+export default function CopyCodeButton({
+  code,
+  ui,
+  className = 'btn',
+  showIcon = true,
+  openUrl,
+}: Props) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -22,6 +30,10 @@ export default function CopyCodeButton({ code, ui, className = 'btn', showIcon =
   );
 
   async function copy() {
+    if (openUrl && typeof window !== 'undefined') {
+      // Open inside the click gesture so pop-up blockers allow the new tab.
+      window.open(openUrl, '_blank', 'noopener,noreferrer');
+    }
     try {
       await navigator.clipboard.writeText(code);
     } catch {
@@ -47,7 +59,13 @@ export default function CopyCodeButton({ code, ui, className = 'btn', showIcon =
   }
 
   return (
-    <button type="button" onClick={copy} className={className} aria-live="polite">
+    <button
+      type="button"
+      onClick={copy}
+      className={className}
+      aria-live="polite"
+      aria-label={copied ? ui.copied : `${ui.copyCode}: ${code}`}
+    >
       {showIcon && (copied ? <CheckIcon className="h-3.5 w-3.5" /> : <CopyIcon className="h-3.5 w-3.5" />)}
       {copied ? ui.copied : ui.copyCode}
     </button>

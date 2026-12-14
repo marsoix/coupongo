@@ -5,11 +5,13 @@ import Gallery from '../../components/gallery/Gallery';
 import { SITE } from '../../config/site';
 import {
   getCategoryCollections,
+  getCategoryStores,
   getRelatedCategories,
   type CollectionSummary,
 } from '../../lib/collections';
-import { breadcrumbJsonLd, collectionJsonLd } from '../../lib/seo';
-import { categoryPath } from '../../lib/format';
+import { breadcrumbJsonLd, canonicalUrl, collectionJsonLd } from '../../lib/seo';
+import { categoryPath, storePath } from '../../lib/format';
+import { regionInfo } from '../../lib/region';
 import {
   categoryIndexShardPaths,
   INITIAL_GALLERY_ITEMS,
@@ -28,14 +30,16 @@ interface Props {
 }
 
 const { collection } = Astro.props;
-const canonical = new URL(categoryPath(collection.slug), SITE.url).toString();
+const canonical = canonicalUrl(categoryPath(collection.slug));
 const crumbs = [
   { name: 'Home', href: '/' },
   { name: 'Categories', href: '/categories/' },
   { name: collection.title, href: categoryPath(collection.slug) },
 ];
 const related = getRelatedCategories(collection, 6);
+const topStores = getCategoryStores(collection, 8);
 const expiring = collection.items.filter((item) => item.era === 'Expiring soon').length;
+const seoTitle = `${collection.title} Coupons & Deals`;
 
 const initialItems = toGalleryItems(collection.items.slice(0, INITIAL_GALLERY_ITEMS));
 const indexShards =
@@ -45,7 +49,7 @@ const indexShards =
 ---
 
 <BaseLayout
-  title={`${collection.title} Coupons`}
+  title={seoTitle}
   description={collection.metaDescription}
   image={SITE.ogImage}
   imageAlt={`${collection.title} coupons`}
@@ -64,6 +68,9 @@ const indexShards =
           <p class="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">{collection.intro}</p>
         </div>
         <div class="flex flex-wrap gap-2">
+          {collection.regions.slice(0, 4).map((code) => (
+            <span class="chip">{regionInfo(code).name}</span>
+          ))}
           <span class="chip">{collection.items.length} offers</span>
           <span class="chip">{collection.storeCount} stores</span>
           <span class="chip">{expiring} expiring soon</span>
@@ -73,19 +80,38 @@ const indexShards =
   </section>
 
   <section class="mx-auto max-w-[1440px] px-4 py-8 sm:px-6">
+    <h2 class="sr-only">{collection.title} offers</h2>
     <Gallery
       client:visible
       initialItems={initialItems}
       total={collection.items.length}
       indexShards={indexShards}
       ui={SITE.ui}
-      siteUrl={SITE.url}
       itemsPerPage={SITE.itemsPerPage}
     />
 
     {
-      related.length > 0 && (
+      topStores.length > 0 && (
         <div class="mt-10 border-t border-line pt-6">
+          <p class="eyebrow">Top stores in {collection.title}</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            {topStores.map((candidate) => (
+              <a href={storePath(candidate.slug)} class="chip">
+                {candidate.title}
+                <span class="text-muted">{candidate.items.length}</span>
+              </a>
+            ))}
+          </div>
+          <a href="/stores/" class="mt-5 inline-flex text-xs font-bold text-accent-text hover:underline">
+            All stores →
+          </a>
+        </div>
+      )
+    }
+
+    {
+      related.length > 0 && (
+        <div class="mt-8 border-t border-line pt-6">
           <p class="eyebrow">Related categories</p>
           <div class="mt-3 flex flex-wrap gap-2">
             {related.map((candidate) => (

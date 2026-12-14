@@ -1,26 +1,69 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Gallery from '../components/gallery/Gallery';
+import FeaturedDeal, { type FeaturedCandidate } from '../components/gallery/FeaturedDeal';
 import CollectionCard from '../components/CollectionCard.astro';
 import { SITE } from '../config/site';
-import { offers } from '../lib/offers';
-import { getCategoryCollections, getStoreCollections } from '../lib/collections';
+import { offers, getRegionsInUse, offerRegion } from '../lib/offers';
+import { getCategoryCollections, getStoreCollections, hasStorePage } from '../lib/collections';
 import { archiveIndexShardPaths, INITIAL_GALLERY_ITEMS, toGalleryItems } from '../lib/gallery-index';
-import { websiteJsonLd, organizationJsonLd, breadcrumbJsonLd } from '../lib/seo';
-import { discountLabel, expiryLabel } from '../lib/format';
+import {
+  websiteJsonLd,
+  organizationJsonLd,
+  breadcrumbJsonLd,
+  canonicalUrl,
+  offersItemListJsonLd,
+} from '../lib/seo';
+import { expiryLabel } from '../lib/format';
+import { dealBadge } from '../lib/titles';
+import type { OfferRecord } from '../types/offer';
 import datasetMeta from '../data/dataset-meta.json';
 
 const allStores = getStoreCollections();
 const stores = allStores.slice(0, 8);
 const categories = getCategoryCollections();
 
-const featured =
-  offers.find((item) => item.code && item.era === 'Expiring soon') ??
-  offers.find((item) => item.code) ??
-  offers[0];
+function pickFeatured(pool: OfferRecord[]): OfferRecord | undefined {
+  return (
+    pool.find((item) => item.code && item.era === 'Expiring soon') ??
+    pool.find((item) => item.code) ??
+    pool[0]
+  );
+}
 
-const featuredDiscount = featured ? discountLabel(featured.title) : 'Deal';
-const featuredExpiry = featured ? expiryLabel(featured.endDate) : '';
+function toFeatured(item: OfferRecord): FeaturedCandidate {
+  return {
+    id: item.id,
+    title: item.title,
+    store: item.store,
+    storeSlug: item.storeSlug,
+    storeHref: hasStorePage(item.storeSlug)
+      ? `/store/${item.storeSlug}/`
+      : `/?store=${encodeURIComponent(item.store)}`,
+    region: offerRegion(item),
+    badge: dealBadge(item.title, Boolean(item.code)),
+    expiry: expiryLabel(item.endDate),
+    affiliateUrl: item.affiliateUrl,
+    code: item.code,
+  };
+}
+
+const offersByRegion = new Map<string, OfferRecord[]>();
+for (const offer of offers) {
+  const code = offerRegion(offer);
+  const bucket = offersByRegion.get(code);
+  if (bucket) bucket.push(offer);
+  else offersByRegion.set(code, [offer]);
+}
+
+const featuredCandidates = getRegionsInUse()
+  .map((code) => pickFeatured(offersByRegion.get(code) ?? []))
+  .filter((item): item is OfferRecord => Boolean(item))
+  .map(toFeatured);
+
+const defaultFeatured = pickFeatured(offers) ?? offers[0];
+const defaultCandidate = toFeatured(defaultFeatured);
+const homeCanonical = canonicalUrl('/');
 
 const initialItems = toGalleryItems(offers.slice(0, INITIAL_GALLERY_ITEMS));
 const indexShards =
@@ -46,58 +89,42 @@ const howItWorks = [
 ---
 
 <BaseLayout
-  title={SITE.name}
+  title={`${SITE.name} · Verified Promo Codes, Voucher Codes & Deals`}
   description={SITE.description}
   image={SITE.ogImage}
+  canonical={homeCanonical}
   jsonLd={[
     websiteJsonLd(),
     organizationJsonLd(),
+    offersItemListJsonLd(offers, homeCanonical),
     breadcrumbJsonLd([{ name: 'Home', href: '/' }]),
   ]}
 >
   <section class="mx-auto max-w-[1440px] px-4 pt-5 sm:px-6">
-    {
-      featured && (
-        <div class="deal-banner">
-          <div class="grid gap-6 p-5 sm:p-7 lg:grid-cols-[1.5fr_0.5fr] lg:items-center">
-            <div>
-              <span class="banner-pill">{SITE.copy.featuredEyebrow}</span>
-              <h1 class="banner-title mt-3 max-w-3xl">{featured.title}</h1>
-              <p class="banner-sub mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>{featured.store}</span>
-                <span aria-hidden="true">·</span>
-                <span>{featuredDiscount}</span>
-                <span aria-hidden="true">·</span>
-                <span>{featuredExpiry}</span>
-              </p>
-              <div class="mt-5 flex flex-wrap gap-2">
-                <a
-                  href={featured.affiliateUrl}
-                  target="_blank"
-                  rel="nofollow sponsored noopener noreferrer"
-                  class="btn btn-white"
-                >
-                  {SITE.copy.featuredCta}
-                  <span aria-hidden="true">→</span>
-                </a>
-                <a
-                  href={`/store/${featured.storeSlug}/`}
-                  class="btn border-white/40 bg-white/10 text-white hover:border-white hover:bg-white/20 hover:text-white"
-                >
-                  {SITE.copy.featuredSecondary}
-                </a>
-              </div>
-            </div>
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p class="eyebrow">{SITE.copy.headerKicker}</p>
+        <h1 class="mt-1 max-w-3xl text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+          Verified promo codes and deals, <span class="text-accent-text">all in one place</span>.
+        </h1>
+      </div>
+      <p class="max-w-md text-sm leading-relaxed text-muted">
+        {offers.length} live offers from {allStores.length} stores, organised by country, store and
+        category.
+      </p>
+    </div>
 
-            <div class="hidden justify-end lg:flex" aria-hidden="true">
-              <div class="flex h-36 w-36 rotate-[-6deg] items-center justify-center rounded-2xl border border-white/25 bg-white/10 p-3 text-center backdrop-blur-sm">
-                <span class="text-2xl font-extrabold leading-tight">{featuredDiscount}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )
-    }
+    <div class="mt-4">
+      <FeaturedDeal
+        client:load
+        candidates={featuredCandidates}
+        defaultCandidate={defaultCandidate}
+        ui={SITE.ui}
+        eyebrow={SITE.copy.featuredEyebrow}
+        cta={SITE.copy.featuredCta}
+        secondary={SITE.copy.featuredSecondary}
+      />
+    </div>
 
     {
       datasetMeta.demo && (
@@ -126,7 +153,6 @@ const howItWorks = [
         total={offers.length}
         indexShards={indexShards}
         ui={SITE.ui}
-        siteUrl={SITE.url}
         itemsPerPage={SITE.itemsPerPage}
       />
     </div>
