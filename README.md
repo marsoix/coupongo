@@ -102,12 +102,13 @@ MAX_OFFERS_PER_STORE=20    # max offers kept per store
 MIN_CODED_PER_STORE=1      # coded offers before a store's no-code offers are dropped
 ```
 
-With the default limits the site builds ~300 static pages in about 20 seconds
-and the `dist` folder stays around 15 MiB (396 files in the sample dataset), far
-below Cloudflare Pages' 20,000-file and 25 MiB per-file limits. Stores with a
-single offer do not get their own page: they are consolidated into the category
-listings and the quick view, which avoids thin pages and keeps the build light.
-The current totals are printed by `npm run audit`.
+With the default limits the site builds ~1,350 static pages in about a minute
+and the `dist` folder stays around 42 MiB (1,426 files in the sample dataset),
+far below Cloudflare Pages' 20,000-file and 25 MiB per-file limits. Every store
+that has ever appeared in the feed gets its own page (see "Known-stores
+registry" below); stores currently offering deals render the full collection
+page, stores without active offers render a "no active codes" page. The current
+totals are printed by `npm run audit`.
 
 It then reads the joined programmes feed
 (`GET /publishers/{publisherId}/programmes`) to pick up each advertiser's
@@ -129,6 +130,34 @@ Each record contains:
 The quick view renders a deterministic pastel brand block from
 `brandTone(slug)` instead of per-offer cover images, so no image assets are
 generated per offer and the offer list stays dense with zero image requests.
+
+### Known-stores registry
+
+`src/data/known-stores.json` is a persistent registry of every store that has
+ever appeared in the Awin feed (slug, name, country, main category and the
+store's affiliate / landing URL). On every sync `npm run fetch:data` merges the
+stores of the current feed into the registry: old entries are never removed, a
+store that reappears is refreshed in place (keeping its original `firstSeen`),
+and `lastSeen` records the sync in which it was last present. The demo
+catalogue never touches the registry.
+
+The registry drives `/store/[slug]/`:
+
+- `getStaticPaths()` generates a page for **every** known store, active or not,
+  so a store that temporarily runs out of coupons (like `aliexpress-de` in the
+  sample dataset) keeps its indexed URL at HTTP 200 instead of falling back to
+  `404.astro`.
+- Stores with active offers (including single-offer stores) render the normal
+  collection page.
+- Stores with **zero** active offers render a "No active codes for [Store]
+  right now — deals update every 12 hours" page with a sponsored button to the
+  store (`affiliateUrl`/`homeUrl` from the registry), 6–8 related active offers
+  (same category or country, topped up with popular deals) and links to
+  `/stores/` and `/`.
+
+`npm run seed:stores` rebuilds the registry from the git history of
+`src/data/items.json` (useful for the initial backfill or to recover after the
+file was lost); `node scripts/test-known-stores.mjs` checks the merge rules.
 
 ### Credentials and demo mode
 
@@ -156,7 +185,7 @@ AWIN_API_TOKEN=your-awin-api-token
 | Route | Content |
 | --- | --- |
 | `/` | Region-aware featured banner, live-search compact deals list, categories and stores |
-| `/store/[slug]/` | All offers from one store (stores with at least `minItemsForCollection` offers), quick view per offer |
+| `/store/[slug]/` | Every known store: full offer gallery when it has active offers, otherwise a "no active codes" page (HTTP 200) with a store link and related deals |
 | `/category/[slug]/` | All offers in one category, quick view per offer |
 | `/stores/` | Store directory grouped by country / region |
 | `/categories/` | Category directory |

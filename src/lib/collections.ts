@@ -1,6 +1,7 @@
 import { SITE, TAGS, type TagDefinition } from '../config/site';
 import { formatYearRange, truncate } from './format';
 import { eraBlurb, getErasInUse, getTagsInUse, offers } from './offers';
+import { getKnownStores, type KnownStore } from './known-stores';
 import { itemRegion, regionInfo, regionSortValue, storeRegion, type RegionInfo } from './region';
 import { slugify } from './slug';
 import type { OfferRecord } from '../types/offer';
@@ -149,12 +150,39 @@ export function getCollection(kind: CollectionKind, slug: string): CollectionSum
   );
 }
 
+/**
+ * Collection for any store that still has at least one current offer,
+ * bypassing the thin-store threshold. Single-offer stores therefore render
+ * the normal store page instead of the "no active codes" state.
+ */
+export function getStoreCollectionForSlug(slug: string): CollectionSummary | undefined {
+  const cached = getCollection('store', slug);
+  if (cached) return cached;
+
+  const items = offers.filter((offer) => offer.storeSlug === slug);
+  if (items.length === 0) return undefined;
+  const store = items[0].store;
+  return makeCollection({
+    slug,
+    kind: 'store',
+    title: store,
+    eyebrow: 'Store',
+    description: `Current promo codes, vouchers and deals from ${store}.`,
+    items,
+    store,
+    region: storeRegion(store),
+  });
+}
+
 let cachedStoreSlugs: Set<string> | null = null;
 
-/** Whether a store has a generated page (thin single-offer stores do not). */
+/** Whether a store has a generated page (every store in the registry does). */
 export function hasStorePage(slug: string): boolean {
   if (!cachedStoreSlugs) {
-    cachedStoreSlugs = new Set(getStoreCollections().map((collection) => collection.slug));
+    cachedStoreSlugs = new Set([
+      ...getStoreCollections().map((collection) => collection.slug),
+      ...getKnownStores().map((store) => store.slug),
+    ]);
   }
   return cachedStoreSlugs.has(slug);
 }
@@ -208,6 +236,52 @@ export function getCategoryStores(collection: CollectionSummary, limit = 8): Col
 /** Used by the collection page to pick the right related block. */
 export function getCollectionEraLinks(): Array<{ title: string; slug: string }> {
   return getErasInUse().map((era) => ({ title: era, slug: slugify(era) }));
+}
+
+/**
+ * Active offers for a store page without current offers: same category or
+ * same country first, then the most popular current offers as a fallback so
+ * the section always has something to show.
+ */
+export function getRelatedOffersForStore(store: KnownStore, limit = 8): OfferRecord[] {
+  if (offers.length === 0) return [];
+
+  const storeSize = new Map<string, number>();
+  for (const offer of offers) {
+    storeSize.set(offer.storeSlug, (storeSize.get(offer.storeSlug) ?? 0) + 1);
+  }
+
+  const picked = offers
+    .map((offer) => {
+      const sharedCategory = store.category !== '' && offer.tags.includes(store.category);
+      const sameRegion =
+        store.region !== 'Global' &&
+        itemRegion(offer.store, offer.title, offer.description) === store.region;
+      return { offer, score: (sharedCategory ? 3 : 0) + (sameRegion ? 2 : 0) };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        (storeSize.get(b.offer.storeSlug) ?? 0) - (storeSize.get(a.offer.storeSlug) ?? 0) ||
+        a.offer.title.localeCompare(b.offer.title),
+    )
+    .slice(0, limit)
+    .map((entry) => entry.offer);
+
+  if (picked.length < limit) {
+    const seen = new Set(picked.map((offer) => offer.id));
+    for (const collection of getStoreCollections()) {
+      if (picked.length >= limit) break;
+      const candidate = collection.items.find((offer) => !seen.has(offer.id));
+      if (candidate) {
+        picked.push(candidate);
+        seen.add(candidate.id);
+      }
+    }
+  }
+
+  return picked;
 }
 
 export { eraBlurb };

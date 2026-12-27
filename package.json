@@ -9,6 +9,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "fetch:data": "node scripts/fetch-data.mjs",
+    "seed:stores": "node scripts/seed-known-stores.mjs",
     "audit": "node scripts/audit-build.mjs"
   },
   "dependencies": {

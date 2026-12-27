@@ -47,7 +47,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add src/data/items.json src/data/dataset-meta.json src/data/store-logos.json
+          git add src/data/items.json src/data/dataset-meta.json src/data/store-logos.json src/data/known-stores.json
           if git diff --cached --quiet; then
             echo "No coupon changes to commit."
           else

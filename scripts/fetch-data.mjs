@@ -9,7 +9,10 @@
  * Reads AWIN_PUBLISHER_ID and AWIN_API_TOKEN from .env, pages through every
  * available result, drops offers whose end date has passed and normalises the
  * records into src/data/items.json. The joined programmes feed supplies the
- * advertiser logo URLs, which are written to src/data/store-logos.json.
+ * advertiser logo URLs, which are written to src/data/store-logos.json, and
+ * every store in the feed is merged into the persistent registry
+ * src/data/known-stores.json (old entries are never removed) so store pages
+ * survive syncs in which a store has no active offers.
  *
  * When the credentials are missing or a placeholder (or the API rejects them),
  * the script writes a clearly labelled demo catalogue instead so the site can
@@ -24,12 +27,19 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  buildStoreEntries,
+  formatKnownStores,
+  mergeStoreEntries,
+  readKnownStores,
+} from './lib/known-stores.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUTPUT_FILE = path.join(ROOT, 'src', 'data', 'items.json');
 const META_FILE = path.join(ROOT, 'src', 'data', 'dataset-meta.json');
 const STORE_LOGOS_FILE = path.join(ROOT, 'src', 'data', 'store-logos.json');
 const TAXONOMY_FILE = path.join(ROOT, 'src', 'data', 'taxonomy.json');
+const KNOWN_STORES_FILE = path.join(ROOT, 'src', 'data', 'known-stores.json');
 const AWIN_API = 'https://api.awin.com';
 
 /** Awin allows 20 API calls per minute per token. */
@@ -702,13 +712,14 @@ async function main() {
     Object.entries(storeLogos).sort(([a], [b]) => a.localeCompare(b)),
   );
   await writeFile(STORE_LOGOS_FILE, `${JSON.stringify(sortedLogos, null, 2)}\n`, 'utf8');
+  const generatedAt = new Date().toISOString();
   await writeFile(
     META_FILE,
     JSON.stringify(
       {
         demo,
         source: demo ? 'demo' : 'awin',
-        generatedAt: new Date().toISOString(),
+        generatedAt,
         count: selected.length,
         maxOffers,
         maxOffersPerStore: maxPerStore,
@@ -719,6 +730,21 @@ async function main() {
     ) + '\n',
     'utf8',
   );
+
+  // Persistent registry of every store that has ever appeared in the feed:
+  // /store/[slug]/ pages are generated for all of them, so a store that
+  // temporarily runs out of offers keeps its indexed URL at HTTP 200. The
+  // demo catalogue never touches the registry.
+  let knownStoresTotal = 0;
+  let knownStoresNew = 0;
+  if (!demo) {
+    const previousStores = readKnownStores(KNOWN_STORES_FILE);
+    const currentStores = buildStoreEntries(selected, generatedAt);
+    const mergedStores = mergeStoreEntries(previousStores, currentStores, generatedAt);
+    await writeFile(KNOWN_STORES_FILE, formatKnownStores(mergedStores, generatedAt), 'utf8');
+    knownStoresTotal = mergedStores.length;
+    knownStoresNew = mergedStores.length - previousStores.length;
+  }
 
   const byStore = new Set(selected.map((item) => item.store)).size;
   const byTag = selected.reduce((counts, item) => {
@@ -736,6 +762,11 @@ async function main() {
       JSON.stringify(selected).length / 1024
     ).toFixed(0)} KB · ${Object.keys(sortedLogos).length} store logos`,
   );
+  if (!demo) {
+    console.log(
+      `  known-stores registry: ${knownStoresTotal} stores (+${knownStoresNew} new) → ${path.relative(ROOT, KNOWN_STORES_FILE)}`,
+    );
+  }
   console.log(`  expiry: ${Object.entries(byEra).map(([era, count]) => `${era} (${count})`).join(', ')}`);
   console.log(
     `  categories: ${Object.entries(byTag)
